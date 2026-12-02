@@ -1,0 +1,61 @@
+{% extends "pdf/_pdf_base.html" %}
+{% block title %}Lager-Katalog{% endblock %}
+{% block footer_left %}Lager-Katalog{% endblock %}
+{% block heading %}Lager-Katalog{% endblock %}
+{% block subheading %}{{ anzahl }} Artikel · nach Lagerort gruppiert · Barcode zum Abscannen beim Bestellen{% endblock %}
+
+{% block content %}
+{% if not gruppen %}
+<p><em>Noch keine Artikel im Lager.</em></p>
+{% else %}
+  {% for ort, items in gruppen %}
+  <h2{% if not loop.first %} style="page-break-before: always;"{% endif %}>📍 {{ ort }} <span class="label">({{ items|length }})</span></h2>
+  <table style="font-size: 9pt;">
+    <colgroup>
+      <col>
+      <col style="width: 115pt;">
+      <col style="width: 52pt;">
+      <col style="width: 150pt;">
+      <col style="width: 55pt;">
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Bezeichnung</th>
+        <th>Lieferant / Bestell-Nr</th>
+        <th style="text-align: center;">Bestand</th>
+        <th>Barcode</th>
+        <th>Bestellen</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for a, bc in items %}
+      {% set code = a.barcode or a.bestellnummer %}
+      <tr>
+        <td>
+          <strong>{{ a.bezeichnung }}</strong>
+          {% if a.notizen %}<div class="small">{{ a.notizen }}</div>{% endif %}
+        </td>
+        <td class="small">
+          {% if a.lieferant %}{{ a.lieferant }}{% endif %}
+          {% if a.bestellnummer %}<div style="color: #555;">{{ a.bestellnummer }}</div>{% endif %}
+        </td>
+        <td style="text-align: center;">
+          {{ a.bestand if a.bestand is not none else '–' }}{% if a.einheit %} {{ a.einheit }}{% endif %}
+          {% if a.mindestbestand %}<div class="small">min {{ a.mindestbestand }}</div>{% endif %}
+        </td>
+        <td>
+          {% if bc %}
+            <img src="{{ bc }}" alt="{{ code }}" style="max-width: 50mm; height: auto;">
+            <div class="small" style="font-family: monospace;">{{ code }}</div>
+          {% elif code %}
+            <span class="small" style="font-family: monospace;">{{ code }}</span>
+          {% endif %}
+        </td>
+        <td></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+{% endif %}
+{% endblock %}

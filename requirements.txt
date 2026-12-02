@@ -10,3 +10,4 @@ pillow-heif>=0.18
 pywebpush>=2.0
 pypdf>=4.0
 qrcode>=7.4
+python-barcode>=0.15

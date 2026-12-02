@@ -18,7 +18,8 @@
     <small class="text-muted">Kompletter Lagerbestand mit Barcode – zum Aushängen im Lager und Abscannen beim Bestellen.</small>
   </div>
   <div class="d-flex gap-2">
-    <button class="btn btn-primary" onclick="window.print()">🖨️ Drucken</button>
+    <a class="btn btn-primary" href="{{ url_for('pdf.lager_katalog') }}">📄 PDF herunterladen</a>
+    <button class="btn btn-outline-secondary" onclick="window.print()">🖨️ Drucken</button>
     <a class="btn btn-outline-secondary" href="{{ url_for('lager.liste') }}">Zum Lagerbestand</a>
   </div>
 </div>

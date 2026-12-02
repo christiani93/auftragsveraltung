@@ -6,6 +6,7 @@ from io import BytesIO
 
 from flask import Blueprint, abort, render_template, request, send_file
 
+from models.barcodes import code128_datauri
 from models.repos import (
     MESSPUNKT_FELDER,
     anlagen,
@@ -13,6 +14,7 @@ from models.repos import (
     auftraege,
     auftraege_fuer_kunde,
     kunden,
+    lagerartikel_sortiert,
     messgeraete,
     messprotokolle,
     messpunkte_gruppiert_fuer_kunde,
@@ -119,3 +121,28 @@ def messprotokoll_einzeln(protokoll_id: str):
         erstellt_am=date.today().isoformat(),
     )
     return _render_pdf(html, f"Messprotokoll_{protokoll_id}_{p.get('datum', '')}.pdf")
+
+
+@bp.route("/lager/katalog")
+def lager_katalog():
+    """Kompletter Lager-Katalog als PDF, nach Lagerort gruppiert, jeder Artikel mit
+    serverseitig gerendertem Code128-Barcode (= gescannter EAN, Fallback Bestell-Nr)
+    zum Abscannen beim Bestellen. Ersatz fuer die frueher vom Lieferanten gelieferte
+    Lagerliste -- echtes PDF statt Browser-Druck."""
+    artikel = lagerartikel_sortiert()
+    gruppen: list[tuple[str, list]] = []
+    idx: dict[str, int] = {}
+    for a in artikel:
+        ort = (a.get("lagerort") or "").strip() or "Ohne Lagerort"
+        if ort not in idx:
+            idx[ort] = len(gruppen)
+            gruppen.append((ort, []))
+        code = a.get("barcode") or a.get("bestellnummer")
+        gruppen[idx[ort]][1].append((a, code128_datauri(code)))
+
+    html = render_template(
+        "pdf/lager_katalog.html",
+        gruppen=gruppen, anzahl=len(artikel),
+        erstellt_am=date.today().isoformat(),
+    )
+    return _render_pdf(html, f"Lager-Katalog_{date.today().isoformat()}.pdf")
