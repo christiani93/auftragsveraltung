@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from io import BytesIO
 
-from flask import Blueprint, abort, render_template, send_file
+from flask import Blueprint, abort, render_template, request, send_file
 
 from models.repos import (
     MESSPUNKT_FELDER,
@@ -41,12 +41,17 @@ def auftraege_pro_kunde(kunde_id: str):
     kunde = kunden.get(kunde_id)
     if not kunde:
         abort(404)
+    # Gleicher Filter wie die Browser-Ansicht (auftraege.kunde_liste): standard-
+    # maessig nur aktive Auftraege, mit ?alle=1 alle inkl. erledigt/abgerechnet.
+    aktive_status = ("offen", "in_arbeit")
+    alle_anzeigen = request.args.get("alle") == "1"
     kunde_auftraege = sorted(
         auftraege_fuer_kunde(kunde_id),
         key=lambda a: a.get("erteilungsdatum", ""),
         reverse=True,
     )
-    teile_idx = {a["id"]: a for a in anlagen.list()}
+    if not alle_anzeigen:
+        kunde_auftraege = [a for a in kunde_auftraege if a.get("status") in aktive_status]
     rows = []
     for a in kunde_auftraege:
         eintraege = zeitbuchungen_fuer_auftrag(a["id"])

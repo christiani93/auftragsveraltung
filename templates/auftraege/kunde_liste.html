@@ -16,7 +16,8 @@
     {% elif anzahl_abgeschlossen %}
     <a class="btn btn-outline-secondary" href="{{ url_for('auftraege.kunde_liste', kunde_id=kunde.id, alle=1) }}">+ {{ anzahl_abgeschlossen }} erledigte/abgerechnete</a>
     {% endif %}
-    <button class="btn btn-primary" onclick="window.print()">🖨 Drucken / als PDF speichern</button>
+    <a class="btn btn-primary" href="{{ url_for('pdf.auftraege_pro_kunde', kunde_id=kunde.id, alle=1 if alle_anzeigen else None) }}">📄 PDF herunterladen</a>
+    <button class="btn btn-outline-secondary" onclick="window.print()">🖨 Drucken</button>
   </div>
 </div>
 
