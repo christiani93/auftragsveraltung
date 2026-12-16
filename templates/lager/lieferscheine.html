@@ -39,6 +39,26 @@
   <small class="text-muted mt-2">Rückständige (nicht gelieferte) Positionen werden automatisch ausgelassen.</small>
 </div>
 
+<div class="card card-body mb-4">
+  <h6 class="text-muted small text-uppercase mb-2">Bestellung importieren (unterwegs markieren)</h6>
+  <p class="text-muted small mb-2">
+    Lade die <strong>Bestellung</strong> aus dem Würth-Shop herunter (Format
+    <strong>Opentrans (XML)</strong> oder <strong>ASCII V4</strong>) und importiere sie hier. Die
+    bestellten Artikel werden als <strong>„bestellt / unterwegs"</strong> markiert – so weißt du,
+    was du schon geordert hast, und sie verschwinden aus dem Bestellvorschlag, bis der passende
+    Lieferschein als Wareneingang ankommt.
+  </p>
+  <form method="post" action="{{ url_for('lager.bestellung_import') }}" enctype="multipart/form-data"
+        class="row g-2 align-items-center">
+    <div class="col-auto flex-grow-1">
+      <input type="file" name="bestellung" accept=".xml,.txt,.asc,text/xml,text/plain" class="form-control" required>
+    </div>
+    <div class="col-auto">
+      <button type="submit" class="btn btn-primary text-nowrap">🛒 Einlesen</button>
+    </div>
+  </form>
+</div>
+
 <h2 class="h5">Importierte Lieferscheine <span class="text-muted fw-normal">({{ lieferscheine|length }})</span></h2>
 {% if not lieferscheine %}
   <div class="alert alert-info">Noch keine Lieferscheine importiert.</div>

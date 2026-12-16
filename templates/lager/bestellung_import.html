@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Bestellung importieren{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-0">Bestellung prüfen</h1>
+    <div class="text-muted small">
+      {% if bestellnummer %}Bestell-Nr. <code>{{ bestellnummer }}</code>{% endif %}
+      {% if datum %} · vom {{ datum }}{% endif %}
+      {% if quelle %} · Format: {{ quelle }}{% endif %}
+    </div>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('lager.lieferscheine') }}">Abbrechen</a>
+</div>
+
+<div class="alert {{ 'alert-success' if gefunden else 'alert-warning' }}">
+  <strong>{{ gefunden }}</strong> von {{ positionen|length }} Positionen im Lager gefunden.
+  Die gefundenen werden beim Übernehmen als <strong>„bestellt / unterwegs"</strong> markiert
+  (Bestelldatum {{ datum or 'heute' }}) – sie verschwinden aus dem Bestellvorschlag, bis du den
+  passenden Lieferschein als Wareneingang importierst.
+  {% if positionen|length > gefunden %}
+  Nicht gefundene Positionen sind (noch) nicht im Lager und werden übersprungen.
+  {% endif %}
+</div>
+
+<form method="post" action="{{ url_for('lager.bestellung_uebernehmen') }}">
+  <input type="hidden" name="datum" value="{{ datum }}">
+  <div class="card">
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th style="width:2.5rem;">
+              <input type="checkbox" id="alle" checked title="alle an/aus" style="width:1.1rem;height:1.1rem;">
+            </th>
+            <th>Bestellte Position</th>
+            <th>Bestell-Nr</th>
+            <th class="text-center">Menge</th>
+            <th>Im Lager</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in positionen %}
+          <tr class="{{ '' if p.artikel_id else 'table-warning' }}">
+            <td>
+              {% if p.artikel_id %}
+              <input type="checkbox" name="artikel_id[]" value="{{ p.artikel_id }}" checked
+                     class="pos-check" style="width:1.1rem;height:1.1rem;">
+              {% endif %}
+            </td>
+            <td>
+              {{ p.bezeichnung or '—' }}
+              {% if p.kurzcode %}<div class="small text-muted">{{ p.kurzcode }}</div>{% endif %}
+            </td>
+            <td class="small"><code>{{ p.artikelnummer }}</code>{% if p.ve %} <span class="text-muted">VE {{ p.ve }}</span>{% endif %}</td>
+            <td class="text-center">{{ p.menge|int if p.menge is not none and p.menge == p.menge|int else p.menge }}{% if p.einheit %} {{ p.einheit }}{% endif %}</td>
+            <td class="small">
+              {% if p.artikel_id %}
+                ✓ {{ p.artikel_bezeichnung }}
+                {% if p.artikel_lagerort %}<span class="text-muted">· 📍 {{ p.artikel_lagerort }}</span>{% endif %}
+                {% if p.artikel_bestellt %}<span class="badge bg-info text-dark ms-1">bereits bestellt</span>{% endif %}
+              {% else %}
+                <span class="badge bg-warning text-dark">nicht im Lager</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="d-flex gap-2 mt-3">
+    <button type="submit" class="btn btn-primary" {{ 'disabled' if not gefunden }}>
+      🛒 Markierte als bestellt (unterwegs) markieren
+    </button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('lager.lieferscheine') }}">Abbrechen</a>
+  </div>
+</form>
+
+<script>
+  (function () {
+    var alle = document.getElementById("alle");
+    if (!alle) return;
+    alle.addEventListener("change", function () {
+      document.querySelectorAll(".pos-check").forEach(function (c) { c.checked = alle.checked; });
+    });
+  })();
+</script>
+{% endblock %}

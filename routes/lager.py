@@ -16,6 +16,7 @@ from datetime import date
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 
+from models.bestellung import parse_bestellung
 from models.lieferschein import normalisiere_bestellnr, parse_lieferschein_fuers_lager
 from models.produktsuche import ean_lookup
 from models.repos import (
@@ -689,6 +690,77 @@ def lieferschein_loeschen(lieferschein_id: str):
     lagerlieferscheine.delete(lieferschein_id)
     flash("Lieferschein gelöscht.", "success")
     return redirect(url_for("lager.lieferscheine"))
+
+
+# ----- Bestellung importieren (als 'bestellt / unterwegs' markieren) ----------
+
+@bp.route("/bestellung/import", methods=["POST"])
+@login_required
+def bestellung_import():
+    """Bestellung/Bestellbestaetigung (openTRANS-XML oder Wuerth-ASCII) hochladen
+    und parsen. Zeigt eine Vorschau, in der die gefundenen Lagerartikel als
+    'bestellt' markiert werden koennen. Gegenstueck zum Lieferschein-Import: hier
+    geht die Ware RAUS zum Lieferanten, beim Lieferschein kommt sie als
+    Wareneingang zurueck (und hebt 'bestellt' auto auf)."""
+    datei = request.files.get("bestellung")
+    if not datei or not datei.filename:
+        flash("Keine Datei gewählt.", "warning")
+        return redirect(url_for("lager.lieferscheine"))
+    try:
+        parsed = parse_bestellung(datei.read(), dateiname=datei.filename)
+    except Exception as e:  # pragma: no cover — defensiv gegen kaputte Dateien
+        flash(f"Bestellung konnte nicht gelesen werden: {e}", "warning")
+        return redirect(url_for("lager.lieferscheine"))
+
+    positionen = parsed.get("positionen") or []
+    if not positionen:
+        flash("Keine Positionen erkannt. Erwartet wird eine openTRANS-XML- oder "
+              "ASCII-Bestelldatei von Würth.", "warning")
+        return redirect(url_for("lager.lieferscheine"))
+
+    # Positionen den vorhandenen Lagerartikeln zuordnen (Match ueber Bestellnummer)
+    artikel_map = _artikel_nach_bestellnr_map()
+    for p in positionen:
+        treffer = artikel_map.get(normalisiere_bestellnr(p.get("artikelnummer")))
+        p["artikel_id"] = treffer["id"] if treffer else ""
+        p["artikel_bezeichnung"] = treffer.get("bezeichnung") if treffer else ""
+        p["artikel_lagerort"] = (treffer.get("lagerort") or "").strip() if treffer else ""
+        p["artikel_bestellt"] = bool(treffer.get("bestellt")) if treffer else False
+
+    gefunden = sum(1 for p in positionen if p["artikel_id"])
+    return render_template(
+        "lager/bestellung_import.html",
+        quelle=parsed.get("quelle") or "",
+        bestellnummer=parsed.get("bestellnummer") or "",
+        datum=parsed.get("datum") or "",
+        positionen=positionen,
+        gefunden=gefunden,
+    )
+
+
+@bp.route("/bestellung/uebernehmen", methods=["POST"])
+@login_required
+def bestellung_uebernehmen():
+    """Markiert die angekreuzten (gefundenen) Positionen als 'bestellt / unterwegs'.
+    bestellt_am = Bestelldatum aus der Datei -> die Lieferzeit wird spaeter beim
+    Wareneingang ab dem echten Bestelltag gemessen."""
+    datum = (request.form.get("datum") or "").strip() or date.today().isoformat()
+    ids = request.form.getlist("artikel_id[]")
+    anzahl = 0
+    for artikel_id in ids:
+        artikel_id = (artikel_id or "").strip()
+        if not artikel_id or not lagerartikel.get(artikel_id):
+            continue
+        lagerartikel.update(artikel_id, {
+            "bestellt": True, "bestellt_am": datum, "nachbestellen": False,
+        })
+        anzahl += 1
+    if anzahl:
+        flash(f"{anzahl} Artikel als bestellt (unterwegs) markiert – verschwinden "
+              "aus dem Bestellvorschlag, bis die Lieferung gebucht ist.", "success")
+    else:
+        flash("Nichts markiert.", "warning")
+    return redirect(url_for("lager.verbrauch"))
 
 
 # ----- Verbrauchs-Uebersicht (Monatsverbrauch + Bestellvorschlag) -------------
