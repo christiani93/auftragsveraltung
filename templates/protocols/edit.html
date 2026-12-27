@@ -385,6 +385,7 @@
     const container = document.getElementById("leitung-eingabe-container");
     container.innerHTML = `
       <div class="row g-2">
+        <div class="col-12"><strong class="text-muted small">Kabel</strong></div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Querschnitt [mm²]</label>
           <input type="number" step="any" name="leitung_querschnitt" class="form-control form-control-sm" placeholder="z.B. 2.5">
@@ -394,9 +395,13 @@
           <input type="number" step="any" name="leitung_laenge" class="form-control form-control-sm" placeholder="z.B. 50">
         </div>
         <div class="col-md-4">
-          <label class="form-label small mb-1">Betriebsstrom [A]</label>
-          <input type="number" step="any" name="leitung_betriebsstrom" class="form-control form-control-sm" placeholder="z.B. 16">
+          <label class="form-label small mb-1">Material</label>
+          <select name="leitung_material" class="form-select form-select-sm">
+            ${Object.entries(opts.materialien || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+          </select>
         </div>
+
+        <div class="col-12 mt-3"><strong class="text-muted small">Verlegung</strong></div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Verlegeart</label>
           <select name="leitung_verlegeart" class="form-select form-select-sm">
@@ -410,10 +415,12 @@
           </select>
         </div>
         <div class="col-md-4">
-          <label class="form-label small mb-1">Material</label>
-          <select name="leitung_material" class="form-select form-select-sm">
-            ${Object.entries(opts.materialien || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
-          </select>
+          <label class="form-label small mb-1">Temperatur [°C]</label>
+          <input type="number" step="1" name="leitung_umgebungstemp" class="form-control form-control-sm" value="30" placeholder="z.B. 30">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Anzahl Stromkreise (Häufung)</label>
+          <input type="number" step="1" min="1" name="leitung_anzahl_kreise" class="form-control form-control-sm" value="1" placeholder="1">
         </div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Leiter (1-/3-phasig)</label>
@@ -422,14 +429,8 @@
             <option value="3" selected>3 (3-phasig 400 V)</option>
           </select>
         </div>
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Temperatur [°C]</label>
-          <input type="number" step="1" name="leitung_umgebungstemp" class="form-control form-control-sm" value="30" placeholder="z.B. 30">
-        </div>
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Anzahl Stromkreise (Häufung)</label>
-          <input type="number" step="1" min="1" name="leitung_anzahl_kreise" class="form-control form-control-sm" value="1" placeholder="1">
-        </div>
+
+        <div class="col-12 mt-3"><strong class="text-muted small">Schutzorgan &amp; Betrieb</strong></div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Schutzorgan-Typ</label>
           <select name="leitung_typ" class="form-select form-select-sm">
@@ -442,6 +443,10 @@
           <input type="number" step="any" name="leitung_nennstrom" class="form-control form-control-sm" placeholder="z.B. 16">
         </div>
         <div class="col-md-4">
+          <label class="form-label small mb-1">Betriebsstrom [A]</label>
+          <input type="number" step="any" name="leitung_betriebsstrom" class="form-control form-control-sm" placeholder="z.B. 16">
+        </div>
+        <div class="col-md-4">
           <label class="form-label small mb-1">Abschaltzeit [s]</label>
           <select name="leitung_abschaltzeit" class="form-select form-select-sm">
             ${(opts.abschaltzeiten || []).map(z => `<option value="${z}">${z} s</option>`).join("")}
@@ -451,7 +456,8 @@
           <label class="form-label small mb-1">UV-Grenzwert [%]</label>
           <input type="number" step="0.1" name="leitung_uv_grenzwert" class="form-control form-control-sm" value="${opts.uv_grenzwert_default || 3.0}">
         </div>
-        <div class="col-12">
+
+        <div class="col-12 mt-3">
           <button type="button" class="btn btn-sm btn-outline-primary" onclick="leitungBerechnen()">↻ Prüfung durchführen</button>
         </div>
       </div>
