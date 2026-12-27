@@ -12,6 +12,7 @@ from models.ik_berechnung import normalisiere_typ, parse_querschnitt
 from models.repos import (
     ANLAGENTEIL_TYP_VERTEILER,
     MESSPUNKT_FELDER,
+    MESSPUNKT_FELDER_UEBERSICHT,
     SELECT_OPTIONEN,
     ableitung_aderzahl,
     anlagen,
@@ -318,7 +319,8 @@ def list_protocols():
 def messpunkte_kunde_ansicht(kunde_id: str):
     """Browser-Ansicht aller Messpunkte eines Kunden, gruppiert nach Anlagenteil.
     Im Browser drucken/als PDF speichern (Querformat via Druck-CSS) — fuer breite
-    Tabellen zuverlaessiger als der direkte PDF-Download."""
+    Tabellen zuverlaessiger als der direkte PDF-Download. Nutzt nur wichtige Spalten
+    (MESSPUNKT_FELDER_UEBERSICHT), spezialisierte Felder werden ausgeblendet."""
     kunde = kunden.get(kunde_id)
     if not kunde:
         abort(404)
@@ -326,7 +328,7 @@ def messpunkte_kunde_ansicht(kunde_id: str):
     return render_template(
         "protocols/messpunkte_kunde.html",
         kunde=kunde, gruppen=gruppen, gesamt=gesamt,
-        messpunkt_felder=MESSPUNKT_FELDER,
+        messpunkt_felder=MESSPUNKT_FELDER_UEBERSICHT,
     )
 
 

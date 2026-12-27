@@ -9,6 +9,7 @@ from flask import Blueprint, abort, render_template, request, send_file
 from models.barcodes import code128_datauri
 from models.repos import (
     MESSPUNKT_FELDER,
+    MESSPUNKT_FELDER_UEBERSICHT,
     anlagen,
     anlagen_fuer_kunde,
     auftraege,
@@ -91,7 +92,7 @@ def messpunkte_pro_kunde(kunde_id: str):
     html = render_template(
         "pdf/messpunkte_kunde.html",
         kunde=kunde, gruppen=gruppen_list, gesamt=gesamt,
-        messpunkt_felder=MESSPUNKT_FELDER,
+        messpunkt_felder=MESSPUNKT_FELDER_UEBERSICHT,
         erstellt_am=date.today().isoformat(),
     )
     safe_name = kunde["name"].replace(" ", "_").replace("/", "_")

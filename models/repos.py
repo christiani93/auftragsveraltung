@@ -288,6 +288,22 @@ MESSPUNKT_FELDER = [
     {"name": "kontrolliert_am","label": "Kontrolliert am",        "input": "text", "gruppe": "Kontrolle",    "placeholder": "tt.mm.jjjj", "width": "100"},
 ]
 
+# Für Messpunkte-Übersicht (Kundenansicht): nur die wichtigsten Spalten für Druck/PDF.
+# Spezialisierte Felder (Länge, R Iso, Ik Ende, Drehfeld, Prüfer, Bemerkung, Kontrolle) werden ausgeblendet.
+MESSPUNKT_FELDER_UEBERSICHT = [
+    f for f in MESSPUNKT_FELDER
+    if f["name"] not in (
+        "laenge_m",          # zu spezialisiert
+        "r_iso_mohm",        # zu spezialisiert
+        "ik_ende_a",         # zu spezialisiert
+        "drehrichtung",      # optional
+        "pruefer",           # nicht relevant für Übersicht
+        "bemerkung",         # nicht relevant für Übersicht
+        "kontrolliert",      # interne Markierung
+        "kontrolliert_am",   # interne Markierung
+    )
+]
+
 IO_OPTIONEN = ["", "i.O.", "n.i.O."]
 DREHFELD_OPTIONEN = ["", "Links", "Rechts"]
 # "" = nicht festgelegt -> Heuristik anhand 'Installation / Ort' entscheidet
