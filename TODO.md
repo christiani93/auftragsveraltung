@@ -33,6 +33,13 @@ Erledigt (2026-12-27):
   Spannung(!); Tab. 6 ortsveränderliche Leiter. Live-Hinweis in IK-Rechner/Leitungs-Prüfer/
   Messprotokoll-Modal. Querschnitt-Rechner „IK-Rechner"-Link übernimmt Werte. Memory
   `reference_sicherungstypen_tabellen`.
+- **Motoren-Richtwerte + Einspeisung (Netztrafo)** (`/rechner/motoren`, `/rechner/einspeisung`):
+  Tab. 13.18/30.18 + Tab. 29.14 als Lookup/Rechner. Memory `project_motoren_einspeisung`.
+- **Trafo als Wurzel am Anlagenteil** (Commit `89d172e`): Anlagenteil-Wurzel kann den Ik
+  aus einem Verteiltrafo (+ opt. Speisekabel) beziehen statt gemessen (Felder `trafo_kva`
+  etc.; `trafo_ik_a`/`wurzel_ik_a` in repos; gemessen hat Vorrang; fliesst als IKmax in
+  `ik_anfang_fuer_teil`; Aufbau zeigt „aus Trafo"). Plus **Panel „Rechner & Nachschlagewerke"**
+  auf der Anlagenteil-Edit-Seite, vorbefüllt mit Ik-Anfang/Betriebsstrom/Querschnitt des Teils.
 
 Offen:
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
