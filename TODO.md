@@ -5,6 +5,55 @@
 
 Stand: 2026-12-27
 
+## ERLEDIGT + DEPLOYED — Paket 1 Grundgerüst (2026-12-27 abends)
+
+**Leitungsprüfungs-Modal + IK-Modal-Integration** (alles `templates/protocols/edit.html`):
+- `#leitungModal` (✅-Button) zeigt 4 NIN-Ampelkarten via `/rechner/leitung/api`, Felder nach
+  Gruppen (Kabel/Verlegung/Schutzorgan&Betrieb), **Auto-Berechnung** (jedes Feld `onchange`).
+- IK-Modal (`#ikModal`, ⚡) um Leitungsprüfungs-Felder + Button „🔍 Leitungsprüfung" erweitert.
+- 3 neue Messpunkt-Felder `verlegeart`/`isolierung`/`material` (repos.py, Gruppe „Leitung") —
+  gespeichert, aber NICHT in MESSPUNKT_FELDER_UEBERSICHT (nicht im Kunden-PDF).
+- Kabel-Autofill `[n]x[QS]mm²`; UV-Grenzwert default **4%**; Label belastete Leiter erklärt.
+- Context-Processor `_inject_leitung_optionen()` → `window.LEITUNG_OPTIONS`.
+
+## IN ARBEIT — Paket 1 Rest-Verbesserungen (User-Wünsche 2026-12-27, NICHT erledigt)
+
+1. **Kabel-Feld: Kabeltyp mit ins Format** — nicht nur `3x2.5mm²`, sondern z.B. `NYM 3x2.5mm²`
+   (Kabeltyp aus Zeile/Auswahl ergänzen).
+2. **Kabel-Autofill: Gesamtleiterzahl statt belastete Zahl** — belastete Leiter ≠ Adern gesamt!
+   2 belastet (230V) = 3-4 Adern, 3 belastet (400V) = 5 bzw. 4 (ohne N) Adern. Belastbarkeit/
+   Spannungsabfall rechnen mit belasteter Zahl (korrekt), aber Kabel-Label braucht Gesamtzahl.
+3. **IK-Modal dieselben Verbesserungen** wie Leitungs-Modal: Auto-Berechnung (onchange), UV=4%,
+   bessere Leiter-Labels. ACHTUNG: IK-Modal-Formular wird von `static/ik_rechner.js` gebaut
+   (nicht reines HTML-Template) → aufwändiger.
+4. **Echte Verlinkungen** zu Verlegearten/Isolierungen (bisher nur Hinweistext „NIN Tab. 3/4-7").
+Details: Memory `project_paket_1_ik_modal`.
+
+## ERLEDIGT + DEPLOYED — Paket 2+3 (2026-12-27 abends)
+
+2. **Feld „Kabeltyp / Querschnitt" = `[Kabeltyp] [n]x[QS]mm²`:** Parsing-Funktionen
+   `parse_kabelformat()` + `ableitung_aderzahl()` in models/repos.py deployed (Kabel bleibt String,
+   on-the-fly geparst). *IK-Modal-Nutzung der Felder folgt mit Paket 1.*
+3. **Messprotokoll-Umbau — Kontrolle-Feature:** `kontrolliert`/`kontrolliert_am` als MESSPUNKT_FELDER,
+   `kontrolle_durchfuehren()` + Route `POST /<id>/kontrolle-durchfuehren` + Modal in detail.html.
+   Messpunkte mit `datum ≤ Kontrolldatum` → kontrolliert. **Noch offen aus (a):** „ein Protokoll pro
+   Verteilung" (new_protocol öffnet bestehendes) + „Zusammenführen"-Knopf — noch NICHT gebaut.
+4. **Messpunkte-Übersicht (Kunden-PDF/HTML) Layout:** `MESSPUNKT_FELDER_UEBERSICHT` (11 statt 20+
+   Spalten) + PDF Querformat via `{% block extra_head %}`. Memory `reference_pdf_templates`.
+
+## Erledigt (2026-12-27 nachmittags)
+
+- **Aufgaben-Seite „Fehlende Schemas/Legenden":** provisorische Verteiler ausblenden
+  (Keyword-Filter `gifaskasten`/`steckdosen` auf Bezeichnung, `routes/installations.py`
+  `dokumentation_offen`).
+- **Messprotokoll-PDF:** A4 **Querformat** + Spaltenbreiten als **Prozent** (px lief rechts
+  raus → abgeschnitten), 3 Spalten im PDF ausgeblendet (`ist_verteilung`/`laenge_m`/
+  `betriebsstrom_a`, nur PDF). Browser-Druck: `.table-responsive` `overflow:visible`
+  (Scrollbalken im Ausdruck weg). `templates/pdf/messprotokoll.html` + `_pdf_base.html` +
+  `static/style.css` + `routes/pdf_export.py`.
+- **Messprotokoll-Detail:** alle Aufträge mit dieser Verteilung anzeigen (nicht nur der
+  erstellende) via `auftraege_fuer_anlagenteil`, erstellender markiert.
+
 ## Neu (2026-12-27): Elektro-Rechner (live auf Server)
 
 IK-/Spannungsabfall-Rechner, Querschnitt-Rechner und Leitungs-Check ("Rückrechner")
