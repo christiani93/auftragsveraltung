@@ -247,7 +247,7 @@
         <div id="ik-modal-body"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Kabel-/Schutzorgan-Angaben in Zeile übernehmen</button>
+        <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Werte in Zeile übernehmen (Kabel, Schutzorgan, Länge, Betriebsstrom, Ik-Ende)</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
       </div>
     </div>
@@ -269,6 +269,12 @@
   function zeilenFeldSetzenWennLeer(tr, name, wert) {
     const el = tr.querySelector(`[name="messpunkt_${name}"]`);
     if (el && !el.value.trim() && wert) el.value = wert;
+  }
+  // Aktiv setzen (auch über vorhandene Werte) — für Angaben, die der Nutzer im
+  // Modal bewusst anpasst/berechnet (Länge, Betriebsstrom, berechnetes Ik-Ende).
+  function zeilenFeldSetzen(tr, name, wert) {
+    const el = tr.querySelector(`[name="messpunkt_${name}"]`);
+    if (el && wert !== undefined && wert !== null && String(wert).trim() !== "") el.value = wert;
   }
 
   // Schutzorgan-Typ aus 'LS/NH etc.' + 'Char.' zusammensetzen (für IK-Rechner + Leitungs-Prüfer)
@@ -392,6 +398,12 @@
       }
     }
     if (g("nennstrom")) zeilenFeldSetzenWennLeer(tr, "sicherung_a", g("nennstrom"));
+    // Länge + Betriebsstrom aktiv übernehmen (im Modal evtl. angepasst)
+    zeilenFeldSetzen(tr, "laenge_m", g("laenge"));
+    zeilenFeldSetzen(tr, "betriebsstrom_a", g("betriebsstrom"));
+    // Berechnetes Ik am Ende in die Zeile schreiben (gerundet auf ganze Ampere)
+    const erg = ikForm._letztesErgebnis;
+    if (erg && erg.ik_ende != null) zeilenFeldSetzen(tr, "ik_ende_a", Math.round(erg.ik_ende));
     if (ikModalObj) ikModalObj.hide();
   });
 </script>
