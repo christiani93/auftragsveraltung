@@ -636,7 +636,15 @@
     setzenZeile("material", getVal("material"));
     setzenZeile("betriebsstrom_a", getVal("betriebsstrom"));
     setzenZeile("laenge_m", getVal("laenge"));
-    setzenZeile("kabel", getVal("querschnitt"));  // Querschnitt in Kabel-Feld schreiben
+
+    // Kabel-Format: [n]x[QS]mm² (z.B. 3x2.5mm²)
+    const anzahlLeiter = getVal("leiter");
+    const qs = getVal("querschnitt");
+    if (qs && anzahlLeiter) {
+      setzenZeile("kabel", anzahlLeiter + "x" + qs + "mm²");
+    } else if (qs) {
+      setzenZeile("kabel", qs + "mm²");
+    }
 
     if (leitungModalObj) leitungModalObj.hide();
   });
@@ -771,7 +779,15 @@
     const g = (n) => { const e = ikForm.querySelector(`[name="${n}"]`); return e ? e.value.trim() : ""; };
     const tr = ikAktuelleZeile;
     const qs = g("querschnitt");
-    if (qs && !zeilenFeld(tr, "kabel")) zeilenFeldSetzenWennLeer(tr, "kabel", qs + "mm²");
+
+    // Kabel-Format: [n]x[QS]mm² (z.B. 3x2.5mm²)
+    // Anzahl Leiter aus Leitungsprüfungs-Parametern oder Standard 3
+    const leitersauswahl = document.querySelector('[name="ik-leitung_leiter"]');
+    const anzahlLeiter = leitersauswahl ? leitersauswahl.value : "3";
+    if (qs && !zeilenFeld(tr, "kabel")) {
+      zeilenFeldSetzenWennLeer(tr, "kabel", anzahlLeiter + "x" + qs + "mm²");
+    }
+
     const typSel = ikForm.querySelector('[name="typ"]');
     const typLabel = typSel && typSel.selectedIndex > 0 ? typSel.options[typSel.selectedIndex].text : "";
     if (typLabel) {
