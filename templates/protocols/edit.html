@@ -293,8 +293,15 @@
   window.IK_OPTIONS = {{ ik_options | tojson }};
   window.SICHERUNG_INFO = {{ sicherungstypen | tojson }};
   window.LEITUNG_OPTIONS = {{ leitung_optionen | tojson }};
+  // Daten für die Nachschlage-Assistenten (Verlegeart Tab. 3 + Bauartkurzzeichen Tab. 5/6) im IK-Modal
+  window.VA_TAB3 = {{ hilfe_tab3 | tojson }};
+  window.VA_GRUPPEN = {{ hilfe_va_gruppen | tojson }};
+  window.LEITERTYPEN = {{ hilfe_leitertypen | tojson }};
+  window.LEITERTYPEN_ORTSFEST = {{ hilfe_leitertypen_ortsfest | tojson }};
 </script>
 <script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
+<script src="{{ url_for('static', filename='verlegeart_hilfe.js') }}"></script>
+<script src="{{ url_for('static', filename='leitertyp_hilfe.js') }}"></script>
 <script>
   let ikModalObj = null, ikForm = null, ikAktuelleZeile = null;
 
@@ -787,8 +794,36 @@
           <label class="form-label small mb-1">UV-Grenzwert [%]</label>
           <input type="number" step="0.1" name="ik-leitung_uv_grenzwert" class="form-control form-control-sm" value="${opts.uv_grenzwert_default || 4.0}" onchange="ikLeitungBerechnen()">
         </div>
+
+        <div class="col-12">
+          <details class="mt-1">
+            <summary class="small text-primary" style="cursor:pointer">🧭 Verlegeart aus Installationssituation bestimmen (Tab. 3)</summary>
+            <div id="ik-va-hilfe" class="mt-2" style="max-width:640px"></div>
+          </details>
+          <details class="mt-1">
+            <summary class="small text-primary" style="cursor:pointer">🏷️ Bauartkurzzeichen / Isolierung nachschlagen (Tab. 5 ortsfest + Tab. 6 ortsveränderlich)</summary>
+            <div class="form-text">Leitungstyp wählen → Nennspannung + max. Betriebstemperatur; bei eindeutiger Zuordnung lässt sich die Isolierung (PVC/VPE) oben übernehmen. Tab. 5 = fest verlegte Kabel/Aderleitungen, Tab. 6 = Schnüre/Schlauchleitungen.</div>
+            <div id="ik-leitertyp-hilfe" class="mt-2" style="max-width:640px"></div>
+          </details>
+        </div>
       </div>
     `;
+
+    // Nachschlage-Assistenten einhängen; sie schreiben direkt in die Verlegeart-/
+    // Isolierung-Felder oben (Event-Dispatch löst dort ikLeitungBerechnen() aus).
+    if (window.VAHilfe) {
+      VAHilfe.attach({
+        container: document.getElementById("ik-va-hilfe"),
+        verlegeartSelect: container.querySelector('[name="ik-leitung_verlegeart"]'),
+        onChange: ikLeitungBerechnen,
+      });
+    }
+    if (window.LeitertypHilfe) {
+      LeitertypHilfe.attach({
+        container: document.getElementById("ik-leitertyp-hilfe"),
+        isolierungSelect: container.querySelector('[name="ik-leitung_isolierung"]'),
+      });
+    }
   }
 
   function ikLeitungBerechnen() {

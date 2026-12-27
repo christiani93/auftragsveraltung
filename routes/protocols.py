@@ -583,6 +583,23 @@ def _inject_leitung_optionen():
     }
 
 
+@bp.context_processor
+def _inject_hilfe_daten():
+    """Daten für die Nachschlage-Assistenten (Verlegeart Tab. 3 + Bauart-
+    kurzzeichen Tab. 5/6) im IK-Modal — dieselben Globals wie die Standalone-
+    Rechner (`VAHilfe`/`LeitertypHilfe` lesen window.VA_TAB3/VA_GRUPPEN/
+    LEITERTYPEN/LEITERTYPEN_ORTSFEST)."""
+    from models.verlegeart_tabelle import GRUPPEN as VA_GRUPPEN, tab3_json
+    from models.leitertypen_tabelle import leitertypen_json
+    from models.leitertypen_ortsfest_tabelle import leitertypen_ortsfest_json
+    return {
+        "hilfe_tab3": tab3_json(),
+        "hilfe_va_gruppen": VA_GRUPPEN,
+        "hilfe_leitertypen": leitertypen_json(),
+        "hilfe_leitertypen_ortsfest": leitertypen_ortsfest_json(),
+    }
+
+
 @bp.route("/<protokoll_id>/bearbeiten", methods=["GET", "POST"])
 def edit_protocol(protokoll_id: str):
     p = messprotokolle.get(protokoll_id)
