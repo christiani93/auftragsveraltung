@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Querschnitt-Rechner (NIN){% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">🔌 Leiterquerschnitt bestimmen</h1>
+<p class="text-muted small mb-3">
+  Nach NIN SN 411000:2025 (Kap. 5.2.3 Strombelastbarkeit). Ermittelt den kleinsten
+  Querschnitt, dessen korrigierte Belastbarkeit Iz = Tabellenwert · f<sub>Temp</sub> · f<sub>Häufung</sub>
+  mindestens dem Bemessungsstrom des Schutzorgans (In) entspricht.
+</p>
+
+<div class="card card-body">
+  <form id="qs-form" onsubmit="return false">
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Bemessungsstrom In [A]</label>
+        <input type="number" step="any" name="strom" list="qs-nenn" class="form-control form-control-sm" placeholder="z.B. 16">
+        <datalist id="qs-nenn">
+          {% for n in nennstroeme_standard %}<option value="{{ n }}">{% endfor %}
+        </datalist>
+      </div>
+      <div class="col-6 col-md-5">
+        <label class="form-label small mb-0">Verlegeart</label>
+        <select name="verlegeart" class="form-select form-select-sm">
+          {% for key, label in verlegeart_optionen %}
+          <option value="{{ key }}" {% if key == 'B2' %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-0">Isolierung</label>
+        <select name="isolierung" class="form-select form-select-sm">
+          {% for key, label in isolierungen.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-0">Material</label>
+        <select name="material" class="form-select form-select-sm">
+          {% for key, label in materialien.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Belastete Leiter</label>
+        <select name="leiter" class="form-select form-select-sm">
+          <option value="2">2 (1-phasig)</option>
+          <option value="3" selected>3 (3-phasig)</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0" id="qs-temp-label">Umgebungstemperatur [°C]</label>
+        <input type="number" step="any" name="umgebungstemp" class="form-control form-control-sm" value="30">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Gehäufte Stromkreise</label>
+        <input type="number" step="1" min="1" name="anzahl_kreise" class="form-control form-control-sm" value="1">
+      </div>
+    </div>
+  </form>
+  <div id="qs-ergebnis" class="mt-3"></div>
+</div>
+
+<div class="mt-3 text-muted small">
+  <strong>Danach prüfen:</strong> Mit dem gewählten Querschnitt + Leitungslänge im
+  <a href="{{ url_for('rechner.ik_rechner') }}">⚡ IK-Rechner</a> die Abschaltbedingung
+  und den Spannungsabfall kontrollieren.
+  <br>
+  <span class="text-muted">Nicht enthalten: mineralisolierte Kabel, Erdreich-Häufung (Tab. 22/23),
+  Erdreich-Wärmeleitfähigkeit (Tab. 20). Häufung wird für alle Verlegearten gebündelt (Tab. 21 Zeile 1, konservativ) gerechnet.</span>
+</div>
+
+<script>
+  window.QS_OPTIONS = { verlegeart_nur_3l: {{ verlegeart_nur_3l | tojson }} };
+</script>
+<script src="{{ url_for('static', filename='querschnitt_rechner.js') }}"></script>
+<script>QSRechner.init();</script>
+{% endblock %}

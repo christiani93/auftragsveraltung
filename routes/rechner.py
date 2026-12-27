@@ -16,6 +16,15 @@ from models.ik_berechnung import (
     nennstroeme,
     parse_querschnitt,
 )
+from models.querschnitt_berechnung import (
+    ISOLIERUNGEN,
+    MATERIALIEN,
+    NENNSTROEME_STANDARD,
+    VERLEGEART_LABEL,
+    VERLEGEART_NUR_3L,
+    VERLEGEART_OPTIONEN,
+    bestimme_querschnitt,
+)
 
 bp = Blueprint("rechner", __name__)
 
@@ -71,5 +80,32 @@ def ik_api():
         abschaltzeit=abschaltzeit,
         sicherheitsfaktor=sf,
         material=d.get("material") or "cu",
+    )
+    return jsonify(ergebnis)
+
+
+@bp.route("/querschnitt")
+def querschnitt_rechner():
+    return render_template(
+        "rechner/querschnitt.html",
+        verlegeart_optionen=[(k, VERLEGEART_LABEL[k]) for k in VERLEGEART_OPTIONEN],
+        verlegeart_nur_3l=sorted(VERLEGEART_NUR_3L),
+        isolierungen=ISOLIERUNGEN,
+        materialien=MATERIALIEN,
+        nennstroeme_standard=NENNSTROEME_STANDARD,
+    )
+
+
+@bp.route("/querschnitt/api", methods=["POST"])
+def querschnitt_api():
+    d = request.get_json(silent=True) or request.form
+    ergebnis = bestimme_querschnitt(
+        strom=_f(d.get("strom")) or 0,
+        isolierung=d.get("isolierung") or "pvc",
+        leiter=int(_f(d.get("leiter")) or 3),
+        material=d.get("material") or "cu",
+        verlegeart=d.get("verlegeart") or "B2",
+        umgebungstemp=_f(d.get("umgebungstemp")) if _f(d.get("umgebungstemp")) is not None else 30.0,
+        anzahl_kreise=int(_f(d.get("anzahl_kreise")) or 1),
     )
     return jsonify(ergebnis)
