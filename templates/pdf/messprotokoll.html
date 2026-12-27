@@ -64,9 +64,14 @@
 
 <h3>Messpunkte ({{ protokoll.messungen|length }})</h3>
 <table class="messpunkte">
+  {# Spaltenbreiten als Prozent (Summe = 100%), damit die Tabelle bei
+     table-layout:fixed exakt auf die Seitenbreite passt. Feste px-Breiten
+     würden in Summe breiter als die Seite und rechts abgeschnitten. #}
+  {% set ns = namespace(total=0) %}
+  {% for f in messpunkt_felder %}{% set ns.total = ns.total + f.width|int %}{% endfor %}
   <colgroup>
     {% for f in messpunkt_felder %}
-    <col style="width: {{ f.width }}px;">
+    <col style="width: {{ (f.width|int / ns.total * 100)|round(2) }}%;">
     {% endfor %}
   </colgroup>
   <thead>
