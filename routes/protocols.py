@@ -13,13 +13,16 @@ from models.repos import (
     ANLAGENTEIL_TYP_VERTEILER,
     MESSPUNKT_FELDER,
     SELECT_OPTIONEN,
+    ableitung_aderzahl,
     anlagen,
     anlagenteile,
     anlagenteile_fuer_anlage,
     anlagenteile_mit_anhang,
     auftraege_fuer_anlagenteil,
     ik_anfang_fuer_teil,
+    kontrolle_durchfuehren,
     messpunkte_gruppiert_fuer_kunde,
+    parse_kabelformat,
     auftraege,
     kunden,
     messgeraete,
@@ -80,6 +83,8 @@ def _messpunkt_aus_teil(teil: dict, datum: str, pruefer: str = "") -> dict:
         "drehrichtung": "",
         "pruefer": pruefer,
         "bemerkung": "",
+        "kontrolliert": "",
+        "kontrolliert_am": "",
     }
 
 
@@ -600,3 +605,30 @@ def delete_protocol(protokoll_id: str):
     messprotokolle.delete(protokoll_id)
     flash("Messprotokoll gelöscht.", "info")
     return redirect(url_for("installations.detail", anlage_id=anlage_id) if anlage_id else url_for("protocols.list_protocols"))
+
+
+@bp.route("/<protokoll_id>/kontrolle-durchfuehren", methods=["POST"])
+def kontrolle_durchfuehren_route(protokoll_id: str):
+    """Markiert Messpunkte mit Datum ≤ Kontrolldatum als kontrolliert.
+
+    Modal mit Kontrolldatum-Picker; nach Save: Protokoll.kontrolliert_am + alle
+    Messpunkte mit Datum ≤ Kontrolldatum erhalten kontrolliert=true + kontrolliert_am.
+    """
+    p = messprotokolle.get(protokoll_id)
+    if not p:
+        abort(404)
+
+    kontroll_datum = request.form.get("kontroll_datum", "").strip()
+    if not kontroll_datum:
+        kontroll_datum = date.today().isoformat()
+
+    result = kontrolle_durchfuehren(protokoll_id, kontroll_datum,
+                                    kontrolleur=current_user.name)
+
+    if result["erfolg"]:
+        flash(f"Kontrolle durchgeführt: {result['markiert']} Messpunkt(e) auf kontrolliert=true gesetzt.",
+              "success")
+    else:
+        flash(f"Fehler: {result.get('fehler', 'unbekannt')}", "danger")
+
+    return redirect(url_for("protocols.detail", protokoll_id=protokoll_id))

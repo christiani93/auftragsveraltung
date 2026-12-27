@@ -284,6 +284,8 @@ MESSPUNKT_FELDER = [
     {"name": "drehrichtung",   "label": "Drehfeld",               "input": "drehfeld", "gruppe": "Fakultativ", "width": "100"},
     {"name": "pruefer",        "label": "Prüfer",                 "input": "text", "gruppe": "Unterschrift", "placeholder": "Name", "width": "140"},
     {"name": "bemerkung",      "label": "Bemerkung",              "input": "text", "gruppe": "Unterschrift", "width": "150"},
+    {"name": "kontrolliert",   "label": "Kontrolliert?",          "input": "io",   "gruppe": "Kontrolle",    "width": "90"},
+    {"name": "kontrolliert_am","label": "Kontrolliert am",        "input": "text", "gruppe": "Kontrolle",    "placeholder": "tt.mm.jjjj", "width": "100"},
 ]
 
 IO_OPTIONEN = ["", "i.O.", "n.i.O."]
@@ -313,6 +315,91 @@ def format_date_ch(value: Optional[str]) -> str:
 
 def anlagen_fuer_kunde(kunde_id: str) -> List[Dict[str, Any]]:
     return anlagen.filter(kunde_id=kunde_id)
+
+
+# ----- Paket 2+3: Messpunkt-Parsing (Kabel/Kontrolle) --------------------------
+
+def parse_kabelformat(text: str) -> tuple[Optional[str], Optional[int], Optional[float]]:
+    """Zerlegt '[Typ] [n]x[QS]mm²' in (Kabeltyp, Aderzahl, Querschnitt [mm²]).
+
+    Fallback-Logik:
+    - "H05V-K 4x1.5mm²" → ("H05V-K", 4, 1.5)
+    - "3x2.5mm²" (ohne Typ) → (None, 3, 2.5)
+    - "16" (nur Querschnitt) → (None, None, 16.0)
+    - Ungültig → (None, None, None)
+    """
+    import re
+    if not text:
+        return None, None, None
+    text = str(text).strip()
+
+    # Versuche AxBmm² Pattern zu finden (z.B. "4x1.5mm²")
+    m_axb = re.search(r'(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm', text, re.IGNORECASE)
+    if m_axb:
+        adern = int(m_axb.group(1))
+        qs = float(m_axb.group(2))
+        # Alles VOR dem AxB ist der Typ
+        typ = text[:m_axb.start()].strip() or None
+        return typ, adern, qs
+
+    # Fallback: nur Querschnitt suchen
+    m_mm = re.search(r'(\d+(?:\.\d+)?)\s*mm', text, re.IGNORECASE)
+    if m_mm:
+        qs = float(m_mm.group(1))
+        return None, None, qs
+
+    return None, None, None
+
+
+def ableitung_aderzahl(adern: Optional[int], spannung: str = "400V") -> dict[str, Any]:
+    """Leitet Leiterzahl, Spannung, Phase aus Aderzahl ab.
+
+    - 2x oder 3x → 2 belastete Adern, 230V, 1-phasig
+    - 4x oder 5x → 3 belastete Adern, 400V, 3-phasig
+    - Sonst → unbekannt
+    """
+    if adern in (2, 3):
+        return {"belastete_adern": 2, "spannung": "230V", "phasen": "1-phasig"}
+    if adern in (4, 5):
+        return {"belastete_adern": 3, "spannung": "400V", "phasen": "3-phasig"}
+    return {"belastete_adern": None, "spannung": None, "phasen": None}
+
+
+def kontrolle_durchfuehren(protokoll_id: str, kontroll_datum: str,
+                           kontrolleur: str = "") -> dict[str, Any]:
+    """Markiert ein Messprotokoll als kontrolliert.
+
+    - Setzt kontrolliert_am = kontroll_datum
+    - Alle Messpunkte mit Datum ≤ kontroll_datum: kontrolliert=true, kontrolliert_am=kontroll_datum
+    - Neue/spätere Punkte bleiben offen
+
+    Rückgabe: {erfolg: bool, markiert: int, fehler?: str}
+    """
+    p = messprotokolle.get(protokoll_id)
+    if not p:
+        return {"erfolg": False, "fehler": "Protokoll nicht gefunden", "markiert": 0}
+
+    kontroll_datum = str(kontroll_datum).strip()
+    if not kontroll_datum:
+        return {"erfolg": False, "fehler": "Kontrolldatum erforderlich", "markiert": 0}
+
+    messungen = []
+    markiert = 0
+    for m in (p.get("messungen") or []):
+        m_datum = (m.get("datum") or "").strip()
+        if m_datum and m_datum <= kontroll_datum:
+            m["kontrolliert"] = True
+            m["kontrolliert_am"] = kontroll_datum
+            markiert += 1
+        messungen.append(m)
+
+    update = {
+        "messungen": messungen,
+        "kontrolliert_am": kontroll_datum,
+        "kontrolliert_von": kontrolleur or "",
+    }
+    messprotokolle.update(protokoll_id, update)
+    return {"erfolg": True, "markiert": markiert}
 
 
 # ----- Benachrichtigungen (In-App) -------------------------------------------
