@@ -1,5 +1,19 @@
 {% extends "pdf/_pdf_base.html" %}
 {% block title %}Messprotokoll {{ protokoll.datum }}{% endblock %}
+{% block extra_head %}
+<style>
+  /* Querformat + feste Spaltenbreiten: die 20-spaltige Messpunkt-Tabelle würde
+     im Hochformat rechts aus der Seite laufen (Werte abgeschnitten). Mit
+     table-layout:fixed + <colgroup> brechen lange Inhalte um statt zu clippen. */
+  @page { size: A4 landscape; }
+  table.messpunkte { table-layout: fixed; }
+  table.messpunkte th, table.messpunkte td {
+    word-break: break-word; overflow-wrap: break-word; hyphens: auto;
+    padding: 2pt 3pt; font-size: 7.5pt;
+  }
+  table.messpunkte th { font-size: 7pt; }
+</style>
+{% endblock %}
 {% block footer_left %}Messprotokoll {{ kunde.name if kunde else '' }}{% endblock %}
 {% block heading %}Messprotokoll{% endblock %}
 {% block subheading %}
@@ -49,11 +63,16 @@
 </table>
 
 <h3>Messpunkte ({{ protokoll.messungen|length }})</h3>
-<table style="font-size: 8.5pt;">
+<table class="messpunkte">
+  <colgroup>
+    {% for f in messpunkt_felder %}
+    <col style="width: {{ f.width }}px;">
+    {% endfor %}
+  </colgroup>
   <thead>
     <tr>
       {% for f in messpunkt_felder %}
-      <th style="font-size: 8pt;">{{ f.label }}</th>
+      <th>{{ f.label }}</th>
       {% endfor %}
     </tr>
   </thead>
@@ -61,7 +80,7 @@
     {% for m in protokoll.messungen %}
     <tr>
       {% for f in messpunkt_felder %}
-      <td style="font-size: 8.5pt;">{{ m.get(f.name, '') or '' }}</td>
+      <td>{{ m.get(f.name, '') or '' }}</td>
       {% endfor %}
     </tr>
     {% endfor %}

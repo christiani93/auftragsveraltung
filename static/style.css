@@ -121,6 +121,9 @@ textarea {
   nav, .no-print, .navbar, .alert-dismissible { display: none !important; }
   main.container-fluid { padding: 0 !important; }
   .card { border: none !important; box-shadow: none !important; }
+  /* Responsive-Wrapper beim Drucken nicht scrollen lassen — sonst erscheint der
+     Scrollbalken im Ausdruck und rechte Spalten werden abgeschnitten. */
+  .table-responsive { overflow: visible !important; }
   .protokoll-tabelle { font-size: 9pt; }
   .protokoll-tabelle th, .protokoll-tabelle td { padding: 4px 6px !important; border: 1px solid #888 !important; }
   .protokoll-meta { border: 1px solid #888 !important; margin-bottom: 1rem !important; }
