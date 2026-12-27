@@ -558,6 +558,28 @@ def _inject_sicherungstypen():
     return {"sicherungstypen": sicherungstypen_info()}
 
 
+@bp.context_processor
+def _inject_leitung_optionen():
+    """Optionen für das Leitungs-Prüfungs-Modal."""
+    from models.ik_berechnung import SCHUTZORGAN_TYPEN, ABSCHALTZEITEN, nennstroeme
+    from models.querschnitt_berechnung import (
+        VERLEGEART_OPTIONEN, VERLEGEART_LABEL, ISOLIERUNGEN, MATERIALIEN,
+    )
+    from models.leitertypen_tabelle import leitertypen_json
+    return {
+        "leitung_optionen": {
+            "verlegeart_optionen": [(k, VERLEGEART_LABEL[k]) for k in VERLEGEART_OPTIONEN],
+            "isolierungen": ISOLIERUNGEN,
+            "materialien": MATERIALIEN,
+            "schutzorgan_typen": SCHUTZORGAN_TYPEN,
+            "abschaltzeiten": ABSCHALTZEITEN,
+            "nennstroeme_je_zeit": {str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+            "leitertypen": leitertypen_json(),
+            "uv_grenzwert_default": 3.0,
+        }
+    }
+
+
 @bp.route("/<protokoll_id>/bearbeiten", methods=["GET", "POST"])
 def edit_protocol(protokoll_id: str):
     p = messprotokolle.get(protokoll_id)

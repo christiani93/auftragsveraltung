@@ -254,9 +254,40 @@
   </div>
 </div>
 
+<!-- Leitungs-Prüfungs-Modal (4 Bedingungen) -->
+<div class="modal fade" id="leitungModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">✅ Leitungs-Prüfung (4 Bedingungen)</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">
+          Prüft Länge &amp; Betriebsstrom gegen NIN-Bedingungen: (1) Belastbarkeit, (2) Spannungsabfall,
+          (3) Abschaltung, (4) Kurzschlussfestigkeit. IK am Anfang kommt von der Verteilung/dem Anschlusspunkt.
+        </p>
+
+        <div id="leitung-eingabe-container">
+          <!-- Wird dynamisch vom JS aufgebaut -->
+        </div>
+
+        <div class="mt-4" id="leitung-ergebnis-container">
+          <!-- 4 Ampelkarten werden hier eingefügt -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" id="leitung-uebernehmen">Werte in Zeile übernehmen</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
   window.IK_OPTIONS = {{ ik_options | tojson }};
   window.SICHERUNG_INFO = {{ sicherungstypen | tojson }};
+  window.LEITUNG_OPTIONS = {{ leitung_optionen | tojson }};
 </script>
 <script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
 <script>
@@ -336,25 +367,229 @@
     ikModalObj.show();
   }
 
-  // "Leitung prüfen" (Rückrechner) in neuem Tab öffnen, vorbelegt aus der Zeile
-  // (Länge + Betriebsstrom der Zeile) UND dem IK-Anfang DER VERTEILUNG, auf der
-  // dieses Protokoll erfasst wird (NICHT dem Ik-Ende der Zeile selbst) — so lässt
-  // sich prüfen/ausdrucken, ob eine konkrete Leitung ausserhalb der Norm-Tabellen
-  // (z.B. grössere Länge/Laststrom) noch zulässig ist.
-  const LEITUNG_RECHNER_URL = "{{ url_for('rechner.leitung_rechner') }}";
+  // "Leitung prüfen" — Modal öffnen (statt neuen Tab), 4 Bedingungen prüfen
+  let leitungModalObj = null, leitungAktuelleZeile = null, leitungLetzterResult = null;
 
   function leitungPruefenFuerZeile(tr) {
-    const params = new URLSearchParams();
-    const setzen = (name, wert) => { if (wert) params.set(name, wert); };
-    setzen("querschnitt", querschnittAusZeile(tr));
-    setzen("laenge", zeilenFeld(tr, "laenge_m"));
-    setzen("typ", schutzorganTypAusZeile(tr));
-    setzen("nennstrom", zeilenFeld(tr, "sicherung_a"));
-    setzen("betriebsstrom", zeilenFeld(tr, "betriebsstrom_a"));
-    params.set("abschaltzeit", abschaltzeitAusZeile(tr));
-    if (window.IK_ANFANG_VERTEILUNG != null) params.set("ik_anfang", window.IK_ANFANG_VERTEILUNG);
-    window.open(LEITUNG_RECHNER_URL + "?" + params.toString(), "_blank");
+    leitungAktuelleZeile = tr;
+    leitungBautForm();
+    if (!leitungModalObj) leitungModalObj = new bootstrap.Modal(document.getElementById("leitungModal"));
+    leitungModalObj.show();
   }
+
+  function leitungBautForm() {
+    const opts = window.LEITUNG_OPTIONS || {};
+    const tr = leitungAktuelleZeile;
+    if (!tr) return;
+
+    const container = document.getElementById("leitung-eingabe-container");
+    container.innerHTML = `
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Querschnitt [mm²]</label>
+          <input type="number" step="any" name="leitung_querschnitt" class="form-control form-control-sm" placeholder="z.B. 2.5">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Länge [m]</label>
+          <input type="number" step="any" name="leitung_laenge" class="form-control form-control-sm" placeholder="z.B. 50">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Betriebsstrom [A]</label>
+          <input type="number" step="any" name="leitung_betriebsstrom" class="form-control form-control-sm" placeholder="z.B. 16">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Verlegeart</label>
+          <select name="leitung_verlegeart" class="form-select form-select-sm">
+            ${(opts.verlegeart_optionen || []).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Isolierung</label>
+          <select name="leitung_isolierung" class="form-select form-select-sm">
+            ${Object.entries(opts.isolierungen || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Material</label>
+          <select name="leitung_material" class="form-select form-select-sm">
+            ${Object.entries(opts.materialien || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Leiter (1-/3-phasig)</label>
+          <select name="leitung_leiter" class="form-select form-select-sm">
+            <option value="2">2 (1-phasig 230 V)</option>
+            <option value="3" selected>3 (3-phasig 400 V)</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Temperatur [°C]</label>
+          <input type="number" step="1" name="leitung_umgebungstemp" class="form-control form-control-sm" value="30" placeholder="z.B. 30">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Anzahl Stromkreise (Häufung)</label>
+          <input type="number" step="1" min="1" name="leitung_anzahl_kreise" class="form-control form-control-sm" value="1" placeholder="1">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Schutzorgan-Typ</label>
+          <select name="leitung_typ" class="form-select form-select-sm">
+            <option value="">—</option>
+            ${Object.entries(opts.schutzorgan_typen || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Nennstrom [A]</label>
+          <input type="number" step="any" name="leitung_nennstrom" class="form-control form-control-sm" placeholder="z.B. 16">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">Abschaltzeit [s]</label>
+          <select name="leitung_abschaltzeit" class="form-select form-select-sm">
+            ${(opts.abschaltzeiten || []).map(z => `<option value="${z}">${z} s</option>`).join("")}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small mb-1">UV-Grenzwert [%]</label>
+          <input type="number" step="0.1" name="leitung_uv_grenzwert" class="form-control form-control-sm" value="${opts.uv_grenzwert_default || 3.0}">
+        </div>
+        <div class="col-12">
+          <button type="button" class="btn btn-sm btn-outline-primary" onclick="leitungBerechnen()">↻ Prüfung durchführen</button>
+        </div>
+      </div>
+    `;
+
+    // Felder aus der Zeile vorbelegen
+    const getVal = (name) => { const e = tr.querySelector(`[name="messpunkt_${name}"]`); return e ? e.value : ""; };
+    const setInput = (name, val) => { const e = container.querySelector(`[name="leitung_${name}"]`); if (e && val) e.value = val; };
+
+    setInput("querschnitt", querschnittAusZeile(tr));
+    setInput("laenge", getVal("laenge_m"));
+    setInput("betriebsstrom", getVal("betriebsstrom_a"));
+    setInput("nennstrom", getVal("sicherung_a"));
+    setInput("typ", schutzorganTypAusZeile(tr));
+    // Verlegeart/Isolierung: Defaults, Benutzer kann adjusten
+    const verlegeartSel = container.querySelector('[name="leitung_verlegeart"]');
+    if (verlegeartSel) verlegeartSel.value = verlegeartSel.options[0]?.value || "B2";
+    const isolSel = container.querySelector('[name="leitung_isolierung"]');
+    if (isolSel) isolSel.value = isolSel.options[0]?.value || "pvc";
+    const matSel = container.querySelector('[name="leitung_material"]');
+    if (matSel) matSel.value = matSel.options[0]?.value || "cu";
+    const abschaltSel = container.querySelector('[name="leitung_abschaltzeit"]');
+    if (abschaltSel) abschaltSel.value = abschaltzeitAusZeile(tr);
+  }
+
+  function leitungBerechnen() {
+    const container = document.getElementById("leitung-eingabe-container");
+    const getVal = (name) => { const e = container.querySelector(`[name="leitung_${name}"]`); return (e ? e.value : "").trim(); };
+    const getNum = (name) => { const v = getVal(name); return v ? parseFloat(v.replace(",", ".")) : null; };
+
+    const payload = {
+      querschnitt: getNum("querschnitt"),
+      laenge: getNum("laenge"),
+      typ: getVal("typ"),
+      nennstrom: getNum("nennstrom"),
+      isolierung: getVal("isolierung"),
+      material: getVal("material"),
+      verlegeart: getVal("verlegeart"),
+      leiter: parseInt(getVal("leiter")) || 3,
+      umgebungstemp: getNum("umgebungstemp") || 30,
+      anzahl_kreise: parseInt(getVal("anzahl_kreise")) || 1,
+      abschaltzeit: getNum("abschaltzeit") || 0.4,
+      betriebsstrom: getNum("betriebsstrom"),
+      ik_anfang: window.IK_ANFANG_VERTEILUNG,
+      uv_grenzwert: getNum("uv_grenzwert") || 3.0,
+      adern_parallel: 1,
+    };
+
+    fetch("{{ url_for('rechner.leitung_api') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(r => r.json())
+      .then(result => {
+        leitungLetzterResult = result;
+        leitungRendererAmpelkarten(result);
+      })
+      .catch(err => {
+        console.error("Leitung-API Fehler:", err);
+        document.getElementById("leitung-ergebnis-container").innerHTML =
+          `<div class="alert alert-danger small">Fehler: ${err}</div>`;
+      });
+  }
+
+  function leitungRendererAmpelkarten(result) {
+    const container = document.getElementById("leitung-ergebnis-container");
+
+    if (result.fehler && result.fehler.length > 0) {
+      container.innerHTML = `<div class="alert alert-warning small"><strong>Fehler:</strong> ${result.fehler.join(", ")}</div>`;
+      return;
+    }
+
+    const renderCard = (bedingung, daten) => {
+      const status = daten.bestanden;
+      let badge = "";
+      if (status === true) badge = '<span class="badge bg-success">✓ Bestanden</span>';
+      else if (status === false) badge = '<span class="badge bg-danger">✗ Nicht bestanden</span>';
+      else if (status === null) badge = '<span class="badge bg-secondary">? Unklar</span>';
+
+      return `
+        <div class="card mb-2">
+          <div class="card-header py-2 ${status === true ? "bg-success bg-opacity-10" : status === false ? "bg-danger bg-opacity-10" : "bg-secondary bg-opacity-10"}">
+            <strong>${bedingung}</strong> ${badge}
+          </div>
+          <div class="card-body small">
+            ${(() => {
+              if (bedingung === "1️⃣ Belastbarkeit") {
+                return `Iz = ${daten.i_tabelle || "—"} · ${daten.f_total?.toFixed(2) || "—"} · ${daten.adern_parallel || 1} = <strong>${daten.iz || "—"} A</strong> ≥ In ${daten.In} A
+                  ${daten.warnungen?.length ? `<br><span class="text-muted">${daten.warnungen.join("; ")}</span>` : ""}`;
+              } else if (bedingung === "2️⃣ Spannungsabfall") {
+                return `ΔU (${daten.bezug}) = <strong>${(daten.uv_prozent_massgeblich || "—").toLocaleString("de-CH", {minimumFractionDigits: 2})} %</strong> ≤ Grenzwert ${daten.grenzwert} %`;
+              } else if (bedingung === "3️⃣ Abschaltung") {
+                return `Ik am Ende ≥ ${daten.erforderlich || "—"} A (Auslösestrom). ${daten.ik_ende ? `Berechnet: <strong>${daten.ik_ende.toFixed(0)} A</strong>` : ""}
+                  ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
+              } else if (bedingung === "4️⃣ Kurzschlussfestigkeit") {
+                return `Leiter hält thermische Belastung. ${daten.t_zulaessig !== undefined ? `t zulässig: ${daten.t_zulaessig?.toFixed(3)} s` : ""}
+                  ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
+              }
+              return "";
+            })()}
+          </div>
+        </div>
+      `;
+    };
+
+    let html = "<h6>Ergebnis:</h6>";
+    if (result.belastbarkeit) html += renderCard("1️⃣ Belastbarkeit", result.belastbarkeit);
+    if (result.spannungsabfall) html += renderCard("2️⃣ Spannungsabfall", result.spannungsabfall);
+    if (result.abschaltung) html += renderCard("3️⃣ Abschaltung", result.abschaltung);
+    if (result.kurzschlussfestigkeit) html += renderCard("4️⃣ Kurzschlussfestigkeit", result.kurzschlussfestigkeit);
+
+    // Gesamturteil
+    if (result.gesamt === true) {
+      html += `<div class="alert alert-success small"><strong>✓ Leitung ist zulässig</strong></div>`;
+    } else if (result.gesamt === false) {
+      html += `<div class="alert alert-danger small"><strong>✗ Leitung ist nicht zulässig</strong></div>`;
+    } else {
+      html += `<div class="alert alert-secondary small"><strong>? Prüfung teilweise / unvollständig</strong></div>`;
+    }
+
+    container.innerHTML = html;
+  }
+
+  document.getElementById("leitung-uebernehmen").addEventListener("click", function () {
+    if (!leitungLetzterResult || !leitungAktuelleZeile) return;
+    const tr = leitungAktuelleZeile;
+    const container = document.getElementById("leitung-eingabe-container");
+    const getVal = (name) => { const e = container.querySelector(`[name="leitung_${name}"]`); return (e ? e.value : "").trim(); };
+
+    // Nur existierende Messpunkt-Felder in die Zeile übernehmen
+    const setzenZeile = (fieldName, val) => { const e = tr.querySelector(`[name="messpunkt_${fieldName}"]`); if (e && val) e.value = val; };
+    setzenZeile("betriebsstrom_a", getVal("betriebsstrom"));
+    setzenZeile("laenge_m", getVal("laenge"));
+    setzenZeile("kabel", getVal("querschnitt"));  // Querschnitt in Kabel-Feld schreiben
+
+    if (leitungModalObj) leitungModalObj.hide();
+  });
 
   // IK-Anfang-Anzeige (für "Leitung prüfen") live nachladen, wenn die Verteilung
   // des Protokolls gewechselt wird.
