@@ -246,9 +246,21 @@
     if (f && val !== undefined && val !== null && val !== "") f.value = val;
   }
 
+  // Select-Option numerisch setzen — die Abschaltzeit-Options werden per JS
+  // gerendert (${5.0} -> "5"), während Aufrufer "5.0" liefern können; ein direktes
+  // sel.value = "5.0" würde keine Option treffen und das Feld leer lassen, was
+  // wiederum die Nennstrom-Liste leert. Darum numerisch vergleichen.
+  function setSelectNumeric(form, name, val) {
+    const sel = form.querySelector(`[name="${name}"]`);
+    const ziel = num(val);
+    if (!sel || ziel === null) return;
+    const treffer = Array.from(sel.options).find((o) => num(o.value) === ziel);
+    if (treffer) sel.value = treffer.value;
+  }
+
   function prefill(form, werte) {
     // Abschaltzeit zuerst, damit die Nennstrom-Liste passt
-    if (werte.abschaltzeit) setVal(form, "abschaltzeit", werte.abschaltzeit);
+    if (werte.abschaltzeit) setSelectNumeric(form, "abschaltzeit", werte.abschaltzeit);
     form._fuelleNennstrom(werte.nennstrom);
     Object.keys(werte).forEach((k) => {
       if (k !== "abschaltzeit" && k !== "nennstrom") setVal(form, k, werte[k]);
