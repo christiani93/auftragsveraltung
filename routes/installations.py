@@ -119,6 +119,7 @@ def _form_to_teil(form) -> dict:
         # Einspeisung ab Netztrafo (Wurzel): berechnet den Ik, wenn kein Wert
         # gemessen wurde — siehe models.repos.trafo_ik_a / wurzel_ik_a.
         "trafo_kva": form.get("trafo_kva", "").strip() or None,
+        "trafo_anzahl": form.get("trafo_anzahl", "").strip() or None,
         "trafo_kabel_laenge": form.get("trafo_kabel_laenge", "").strip() or None,
         "trafo_kabel_querschnitt": form.get("trafo_kabel_querschnitt", "").strip() or None,
         "trafo_kabel_material": form.get("trafo_kabel_material", "").strip() or None,

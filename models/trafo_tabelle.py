@@ -61,6 +61,7 @@ def berechne_einspeisung(
     kabel_querschnitt: float = 0.0,
     adern_parallel: int = 1,
     material: str = "cu",
+    trafo_anzahl: int = 1,
 ) -> dict:
     """Kurzschlussstrom am Speisepunkt (Trafo-Sekundär) und — bei angegebenem
     Speisekabel — an der Hauptverteilung.
@@ -68,6 +69,12 @@ def berechne_einspeisung(
     Dreipoliger Kurzschluss: I_k3 = U_LL / (√3 · Z), mit
     Z = sqrt((R_T + R_Kabel)² + (X_T + X_Kabel)²). R_Kabel/X_Kabel beziehen sich
     auf eine Ader (dreiphasig); R_Kabel = ρ·L/(A·n), X_Kabel = x'·L/n.
+
+    ``trafo_anzahl`` > 1: mehrere baugleiche Trafos parallel auf dieselbe
+    Sammelschiene. Ihre Impedanzen liegen parallel → Z_T wird durch die Anzahl
+    geteilt, der Kurzschlussstrom an der Sammelschiene steigt entsprechend
+    (z.B. 2× 630 kVA ⇒ ~doppelter Ik). Ein optionales Speisekabel liegt NACH
+    der Sammelschiene (gemeinsamer Abgang zur Hauptverteilung).
     """
     t = trafo_fuer_kva(kva)
     if t is None:
@@ -77,9 +84,11 @@ def berechne_einspeisung(
     L = float(kabel_laenge or 0)
     A = float(kabel_querschnitt or 0)
     n = max(int(adern_parallel or 1), 1)
+    m = max(int(trafo_anzahl or 1), 1)  # Anzahl parallele Trafos
 
-    rt = t["rt_mohm"] / 1000.0
-    xt = t["xt_mohm"] / 1000.0
+    # Trafo-Impedanz an der gemeinsamen Sammelschiene: m Trafos parallel → /m
+    rt = t["rt_mohm"] / 1000.0 / m
+    xt = t["xt_mohm"] / 1000.0 / m
 
     r_kabel = (rho * L / A / n) if (L > 0 and A > 0) else 0.0
     x_kabel = (X_KABEL_PRO_M * L / n) if L > 0 else 0.0
@@ -90,9 +99,11 @@ def berechne_einspeisung(
     ik3 = U_LL / (math.sqrt(3) * z_ges) if z_ges > 0 else None
 
     # Einpoliger (L-PE/L-N) Kurzschlussstrom am Speisepunkt: Richtwert aus der
-    # Tabelle (I_k1). Für die Weiterverwendung im IK-/Leitungs-Rechner als
-    # "IK am Anfang" wird dieser Wert, reduziert um das Speisekabel, geliefert.
-    ik1_trafo = t["ik1_ka"] * 1000.0
+    # Tabelle (I_k1), bei m parallelen Trafos ×m (Schleifenwiderstand /m). Für
+    # die Weiterverwendung im IK-/Leitungs-Rechner als "IK am Anfang" wird dieser
+    # Wert, reduziert um das Speisekabel, geliefert.
+    ik1_trafo_einzel = t["ik1_ka"] * 1000.0
+    ik1_trafo = ik1_trafo_einzel * m
     rs1_trafo = U_LN / ik1_trafo if ik1_trafo > 0 else None
     # einphasige Schleife des Speisekabels (Hin- und Rückleiter)
     r_schleife_kabel = (2 * rho * L / A / n) if (L > 0 and A > 0) else 0.0
@@ -105,13 +116,14 @@ def berechne_einspeisung(
     return {
         "trafo": t,
         "material": str(material).lower(),
+        "anzahl": m,
         "kabel": {"laenge": L, "querschnitt": A, "parallel": n} if hat_kabel else None,
         "r_ges_mohm": r_ges * 1000.0,
         "x_ges_mohm": x_ges * 1000.0,
         "z_ges_mohm": z_ges * 1000.0,
-        # Speisepunkt (Trafo-Klemmen) direkt aus der Tabelle:
-        "ik3_trafo_a": t["ik3_ka"] * 1000.0,
-        "ik2_trafo_a": t["ik2_ka"] * 1000.0,
+        # Speisepunkt (Sammelschiene) — Tabellenwert × Anzahl paralleler Trafos:
+        "ik3_trafo_a": t["ik3_ka"] * 1000.0 * m,
+        "ik2_trafo_a": t["ik2_ka"] * 1000.0 * m,
         "ik1_trafo_a": ik1_trafo,
         # nach dem Speisekabel (Hauptverteilung):
         "ik3_a": ik3,

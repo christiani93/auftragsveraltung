@@ -1451,7 +1451,7 @@ def teil_last_kw(teil: Dict[str, Any]) -> Optional[float]:
 # Trafo-Einspeisung als Wurzel: Felder, die am Anlagenteil gespeichert werden,
 # um den Wurzel-Ik aus einem Verteiltrafo (statt gemessen) zu berechnen.
 TRAFO_EINSPEISUNG_FELDER = (
-    "trafo_kva", "trafo_kabel_laenge", "trafo_kabel_querschnitt",
+    "trafo_kva", "trafo_anzahl", "trafo_kabel_laenge", "trafo_kabel_querschnitt",
     "trafo_kabel_material", "trafo_adern_parallel",
 )
 
@@ -1472,6 +1472,7 @@ def trafo_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
         kabel_querschnitt=_to_float(teil.get("trafo_kabel_querschnitt")) or 0,
         adern_parallel=int(_to_float(teil.get("trafo_adern_parallel")) or 1),
         material=teil.get("trafo_kabel_material") or "cu",
+        trafo_anzahl=int(_to_float(teil.get("trafo_anzahl")) or 1),
     )
     if r.get("fehler"):
         return None

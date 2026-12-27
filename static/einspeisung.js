@@ -43,6 +43,8 @@
     }
     const t = r.trafo;
     const hatKabel = !!r.kabel;
+    const anzahl = r.anzahl || 1;
+    const kvaLabel = (anzahl > 1 ? anzahl + "× " : "") + t.kva;
     // "IK am Anfang" für die Weitergabe: nach Kabel, sonst am Trafo
     const ikAnfang = hatKabel ? r.ik1_a : r.ik1_trafo_a;
 
@@ -59,12 +61,12 @@
     ziel.innerHTML = `
       <div class="row g-2">
         <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100">
-          <div class="text-muted small">Trafo ${t.kva} kVA · I<sub>N</sub></div>
-          <div class="fs-5 fw-bold">${fmt(t.in_a, 0)} A</div>
-          <div class="text-muted small">u<sub>K</sub> ${fmt(t.uk_prozent, 0)} % · Z<sub>T</sub> ${fmt(t.zt_mohm, 2)} mΩ</div>
+          <div class="text-muted small">Trafo ${kvaLabel} kVA · I<sub>N</sub></div>
+          <div class="fs-5 fw-bold">${fmt(t.in_a * anzahl, 0)} A</div>
+          <div class="text-muted small">u<sub>K</sub> ${fmt(t.uk_prozent, 0)} % · Z<sub>T</sub> ${fmt(t.zt_mohm / anzahl, 2)} mΩ${anzahl > 1 ? " (" + anzahl + " ∥)" : ""}</div>
         </div></div>
         <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100">
-          <div class="text-muted small">Kurzschluss am Trafo-Klemmbrett</div>
+          <div class="text-muted small">Kurzschluss am Speisepunkt${anzahl > 1 ? " (Sammelschiene)" : " (Trafo-Klemmbrett)"}</div>
           <div class="fs-5 fw-bold">${kA(r.ik3_trafo_a)}</div>
           <div class="text-muted small">3-polig · 2-pol ${kA(r.ik2_trafo_a)} · 1-pol ${kA(r.ik1_trafo_a)}</div>
         </div></div>

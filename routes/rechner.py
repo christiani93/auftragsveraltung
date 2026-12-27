@@ -166,6 +166,7 @@ def einspeisung_api():
         kabel_querschnitt=_f(d.get("kabel_querschnitt")) or 0,
         adern_parallel=int(_f(d.get("adern_parallel")) or 1),
         material=d.get("material") or "cu",
+        trafo_anzahl=int(_f(d.get("trafo_anzahl")) or 1),
     )
     return jsonify(ergebnis)
 

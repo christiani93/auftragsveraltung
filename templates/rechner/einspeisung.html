@@ -15,6 +15,11 @@
         <label class="form-label small mb-0">Trafo-Nennleistung</label>
         <select name="kva" class="form-select form-select-sm"></select>
       </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Anzahl parallel</label>
+        <input type="number" step="1" min="1" name="trafo_anzahl" class="form-control form-control-sm" value="1"
+               title="z.B. 2 = zwei baugleiche Trafos parallel auf dieselbe Sammelschiene">
+      </div>
     </div>
     <div class="fw-semibold small text-muted mt-3 mb-1">Optional: Speisekabel (Trafo → Hauptverteilung)</div>
     <div class="row g-2">
