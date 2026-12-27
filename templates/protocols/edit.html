@@ -155,7 +155,10 @@
               {% endif %}
             </td>
             {% endfor %}
-            <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button></td>
+            <td class="text-nowrap">
+              <button type="button" class="btn btn-sm btn-outline-primary" title="IK berechnen / prüfen" onclick="ikRechnerFuerZeile(this.closest('tr'))">⚡</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button>
+            </td>
           </tr>
           {% endfor %}
         </tbody>
@@ -188,7 +191,10 @@
       {% endif %}
     </td>
     {% endfor %}
-    <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button></td>
+    <td class="text-nowrap">
+      <button type="button" class="btn btn-sm btn-outline-primary" title="IK berechnen / prüfen" onclick="ikRechnerFuerZeile(this.closest('tr'))">⚡</button>
+      <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button>
+    </td>
   </tr>
 </template>
 
@@ -212,5 +218,106 @@
       });
     }
   }
+</script>
+
+<!-- IK-Rechner-Modal (aus einer Messpunkt-Zeile geöffnet) -->
+<div class="modal fade" id="ikModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">⚡ Kurzschlussstrom / Spannungsabfall</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small">
+          Vorausgefüllt aus der Messpunkt-Zeile (gemessener IK als Startwert, Länge 0 =
+          direkte Prüfung des Messwerts). Länge/Querschnitt ergänzen, um weiter zu rechnen.
+        </p>
+        <div id="ik-modal-body"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Kabel-/Schutzorgan-Angaben in Zeile übernehmen</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.IK_OPTIONS = {{ ik_options | tojson }};
+</script>
+<script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
+<script>
+  let ikModalObj = null, ikForm = null, ikAktuelleZeile = null;
+
+  function zeilenFeld(tr, name) {
+    const el = tr.querySelector(`[name="messpunkt_${name}"]`);
+    return el ? el.value.trim() : "";
+  }
+  function zeilenFeldSetzenWennLeer(tr, name, wert) {
+    const el = tr.querySelector(`[name="messpunkt_${name}"]`);
+    if (el && !el.value.trim() && wert) el.value = wert;
+  }
+
+  function ikRechnerFuerZeile(tr) {
+    ikAktuelleZeile = tr;
+    const body = document.getElementById("ik-modal-body");
+    body.innerHTML = "";
+    ikForm = IKRechner.mount(body);
+
+    // Schutzorgan-Typ aus 'LS/NH etc.' + 'Char.' zusammensetzen
+    const typRoh = (zeilenFeld(tr, "sicherungstyp") + " " + zeilenFeld(tr, "charakteristik")).trim();
+    let typ = "";
+    const tl = typRoh.toLowerCase();
+    if (tl.includes("diaz")) typ = "diazed";
+    else if (tl.includes("nh") || tl.includes("gg") || tl.includes("gl")) typ = "nh";
+    else {
+      const m = tl.match(/\b([bcd])\b/);
+      if (m) typ = "ls" + m[1];
+      else if (tl.includes("ls")) typ = "lsc";
+    }
+
+    IKRechner.prefill(ikForm, {
+      ik_anfang: zeilenFeld(tr, "ik_ende_a"),
+      laenge: 0,
+      querschnitt: "",                       // aus Kabel-Freitext zieht die API selbst
+      kabel: zeilenFeld(tr, "kabel"),
+      typ: typ,
+      nennstrom: zeilenFeld(tr, "sicherung_a"),
+    });
+    // Kabel-Freitext -> Querschnitt-Feld vorbelegen (über die API-Antwort unnötig, aber sichtbar)
+    const qs = ikForm.querySelector('[name="querschnitt"]');
+    if (qs && !qs.value) {
+      const mm = (zeilenFeld(tr, "kabel") || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*mm/i);
+      const ax = (zeilenFeld(tr, "kabel") || "").replace(",", ".").match(/\d+(?:\.\d+)?\s*[x×]\s*(\d+(?:\.\d+)?)/i);
+      if (mm) qs.value = mm[1]; else if (ax) qs.value = ax[1];
+      ikForm._recalc();
+    }
+
+    if (!ikModalObj) ikModalObj = new bootstrap.Modal(document.getElementById("ikModal"));
+    ikModalObj.show();
+  }
+
+  document.getElementById("ik-uebernehmen").addEventListener("click", function () {
+    if (!ikForm || !ikAktuelleZeile) return;
+    const g = (n) => { const e = ikForm.querySelector(`[name="${n}"]`); return e ? e.value.trim() : ""; };
+    const tr = ikAktuelleZeile;
+    const qs = g("querschnitt");
+    if (qs && !zeilenFeld(tr, "kabel")) zeilenFeldSetzenWennLeer(tr, "kabel", qs + "mm²");
+    const typSel = ikForm.querySelector('[name="typ"]');
+    const typLabel = typSel && typSel.selectedIndex > 0 ? typSel.options[typSel.selectedIndex].text : "";
+    if (typLabel) {
+      // 'LS Char. C' -> sicherungstyp 'LS', charakteristik 'C'; 'NH gG/gL'/'DIAZED träge' -> sicherungstyp
+      const m = typLabel.match(/Char\.\s*([BCD])/i);
+      if (m) {
+        zeilenFeldSetzenWennLeer(tr, "sicherungstyp", "LS");
+        zeilenFeldSetzenWennLeer(tr, "charakteristik", m[1]);
+      } else {
+        zeilenFeldSetzenWennLeer(tr, "sicherungstyp", typLabel);
+      }
+    }
+    if (g("nennstrom")) zeilenFeldSetzenWennLeer(tr, "sicherung_a", g("nennstrom"));
+    if (ikModalObj) ikModalObj.hide();
+  });
 </script>
 {% endblock %}

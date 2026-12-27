@@ -448,6 +448,27 @@ def _inject_messpunkt_groups():
     return {"messpunkt_gruppen": _gruppen_spans()}
 
 
+@bp.context_processor
+def _inject_ik_options():
+    """Optionen für das IK-Rechner-Modal in den Messpunkt-Zeilen."""
+    from models.ik_berechnung import (
+        ABSCHALTZEITEN,
+        QUERSCHNITTE,
+        SCHUTZORGAN_TYPEN,
+        SICHERHEITSFAKTOR_DEFAULT,
+        nennstroeme,
+    )
+    return {
+        "ik_options": {
+            "querschnitte": QUERSCHNITTE,
+            "typen": SCHUTZORGAN_TYPEN,
+            "abschaltzeiten": ABSCHALTZEITEN,
+            "nennstroeme_je_zeit": {str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+            "sf_default": SICHERHEITSFAKTOR_DEFAULT,
+        }
+    }
+
+
 @bp.route("/<protokoll_id>/bearbeiten", methods=["GET", "POST"])
 def edit_protocol(protokoll_id: str):
     p = messprotokolle.get(protokoll_id)

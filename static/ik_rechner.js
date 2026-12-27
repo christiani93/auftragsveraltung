@@ -1,0 +1,227 @@
+/* IK-/Spannungsabfall-Rechner — gemeinsames Formular für Standalone-Seite und
+   Messpunkt-Modal. Erwartet window.IK_OPTIONS (vom Server injiziert). */
+(function () {
+  "use strict";
+
+  const OPT = window.IK_OPTIONS || {
+    querschnitte: [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240],
+    typen: { diazed: "DIAZED träge", nh: "NH gG/gL", lsb: "LS Char. B", lsc: "LS Char. C", lsd: "LS Char. D" },
+    abschaltzeiten: [0.4, 5.0],
+    nennstroeme_je_zeit: {},
+    sf_default: 0.66,
+  };
+
+  function el(html) {
+    const t = document.createElement("template");
+    t.innerHTML = html.trim();
+    return t.content.firstElementChild;
+  }
+
+  function num(v) {
+    if (v === null || v === undefined || v === "") return null;
+    const n = parseFloat(String(v).replace(",", "."));
+    return isNaN(n) ? null : n;
+  }
+
+  function fmt(v, dez) {
+    if (v === null || v === undefined || v === "") return "–";
+    return Number(v).toLocaleString("de-CH", {
+      minimumFractionDigits: dez, maximumFractionDigits: dez,
+    });
+  }
+
+  // ---- Formular aufbauen -----------------------------------------------------
+  function buildForm() {
+    const qOpts = OPT.querschnitte.map((q) => `<option value="${q}">${q} mm²</option>`).join("");
+    const tOpts =
+      '<option value="">— Schutzorgan —</option>' +
+      Object.entries(OPT.typen).map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+    const zOpts = OPT.abschaltzeiten
+      .map((z) => `<option value="${z}">${z} s</option>`).join("");
+
+    const form = el(`
+      <div class="ik-rechner">
+        <div class="row g-2">
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">IK am Anfang [A]</label>
+            <input type="number" step="any" name="ik_anfang" class="form-control form-control-sm" placeholder="z.B. 850">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">oder Rs Anfang [Ω]</label>
+            <input type="number" step="any" name="rs_anfang" class="form-control form-control-sm" placeholder="z.B. 0.22">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Länge [m]</label>
+            <input type="number" step="any" name="laenge" class="form-control form-control-sm" placeholder="z.B. 25">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Querschnitt</label>
+            <input list="ik-qs" name="querschnitt" class="form-control form-control-sm" placeholder="mm²">
+            <datalist id="ik-qs">${qOpts}</datalist>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Material</label>
+            <select name="material" class="form-select form-select-sm">
+              <option value="cu">Kupfer</option>
+              <option value="al">Aluminium</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Betriebsstrom [A]</label>
+            <input type="number" step="any" name="betriebsstrom" class="form-control form-control-sm" placeholder="für Spg.-Abfall">
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Schutzorgan</label>
+            <select name="typ" class="form-select form-select-sm">${tOpts}</select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Nennstrom [A]</label>
+            <select name="nennstrom" class="form-select form-select-sm"><option value="">—</option></select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Abschaltzeit</label>
+            <select name="abschaltzeit" class="form-select form-select-sm">${zOpts}</select>
+          </div>
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Sicherheitsfaktor</label>
+            <input type="number" step="any" name="sicherheitsfaktor" class="form-control form-control-sm" value="${OPT.sf_default}">
+          </div>
+        </div>
+        <div class="ik-ergebnis mt-3"></div>
+      </div>
+    `);
+
+    const nennSel = form.querySelector('[name="nennstrom"]');
+    const zeitSel = form.querySelector('[name="abschaltzeit"]');
+
+    function fuelleNennstrom(keep) {
+      const liste = (OPT.nennstroeme_je_zeit || {})[String(num(zeitSel.value))] || [];
+      const prev = keep !== undefined ? keep : nennSel.value;
+      nennSel.innerHTML =
+        '<option value="">—</option>' +
+        liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
+      if (prev && liste.map(String).includes(String(prev))) nennSel.value = prev;
+    }
+    zeitSel.addEventListener("change", () => { fuelleNennstrom(); recalc(); });
+    fuelleNennstrom();
+
+    let timer = null;
+    function recalc() {
+      clearTimeout(timer);
+      timer = setTimeout(doCalc, 150);
+    }
+    function doCalc() {
+      const daten = {};
+      form.querySelectorAll("input,select").forEach((i) => { daten[i.name] = i.value; });
+      // nichts eingegeben -> Ergebnis leeren
+      if (!daten.ik_anfang && !daten.rs_anfang && !daten.laenge && !daten.querschnitt) {
+        form.querySelector(".ik-ergebnis").innerHTML = "";
+        return;
+      }
+      fetch("/rechner/ik/api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(daten),
+      })
+        .then((r) => r.json())
+        .then((d) => { form._letztesErgebnis = d; renderErgebnis(form.querySelector(".ik-ergebnis"), d); })
+        .catch(() => {});
+    }
+
+    form.querySelectorAll("input,select").forEach((i) => {
+      i.addEventListener("input", recalc);
+      i.addEventListener("change", recalc);
+    });
+
+    form._fuelleNennstrom = fuelleNennstrom;
+    form._recalc = recalc;
+    return form;
+  }
+
+  // ---- Ergebnis rendern ------------------------------------------------------
+  function renderErgebnis(target, d) {
+    if (!d) { target.innerHTML = ""; return; }
+    if (d.fehler && d.fehler.length) {
+      target.innerHTML =
+        '<div class="alert alert-warning py-2 mb-2 small">' +
+        d.fehler.map((f) => "⚠ " + f).join("<br>") + "</div>";
+    } else {
+      target.innerHTML = "";
+    }
+
+    let ampel = "";
+    if (d.bestanden === true) {
+      ampel = '<div class="alert alert-success py-2 mb-2"><strong>✔ Alles OK</strong> — das Schutzorgan schaltet in der geforderten Zeit ab.</div>';
+    } else if (d.bestanden === false) {
+      ampel = '<div class="alert alert-danger py-2 mb-2"><strong>✖ ACHTUNG — Abschaltbedingung nicht erfüllt!</strong> IK zu klein für dieses Schutzorgan.</div>';
+    } else if (d.ik_ende != null) {
+      ampel = '<div class="alert alert-secondary py-2 mb-2 small">Schutzorgan + Nennstrom wählen für die Abschalt-Bewertung.</div>';
+    }
+
+    const grid = `
+      <div class="row g-2">
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-2 h-100">
+            <div class="text-muted small">IK am Ende</div>
+            <div class="fs-5 fw-bold">${fmt(d.ik_ende, 0)} A</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-2 h-100">
+            <div class="text-muted small">IK min (×${fmt(d.eingang.sicherheitsfaktor, 2)})</div>
+            <div class="fs-5 fw-bold">${fmt(d.ik_min, 0)} A</div>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-2 h-100">
+            <div class="text-muted small">Erforderlich</div>
+            <div class="fs-5 fw-bold">${fmt(d.erforderlich, 0)} ${d.erforderlich != null ? "A" : ""}</div>
+            ${d.erforderlich_ik_ende != null ? `<div class="text-muted small">IK Ende ≥ ${fmt(d.erforderlich_ik_ende, 0)} A</div>` : ""}
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="border rounded p-2 h-100">
+            <div class="text-muted small">Spannungsabfall</div>
+            <div><span class="fw-bold">${fmt(d.uv_prozent_1ph, 2)} %</span> <span class="text-muted small">1-ph</span></div>
+            <div><span class="fw-bold">${fmt(d.uv_prozent_3ph, 2)} %</span> <span class="text-muted small">3-ph</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="text-muted small mt-2">
+        Rs Anfang ${fmt(d.rs_anfang, 3)} Ω · R Schleife ${fmt(d.r_schleife, 3)} Ω · Rs total ${fmt(d.rs_total, 3)} Ω
+        · UV ${fmt(d.uv_1ph, 2)} V (1-ph) / ${fmt(d.uv_3ph, 2)} V (3-ph)
+      </div>`;
+
+    target.innerHTML += ampel + grid;
+  }
+
+  // ---- Prefill / Werte lesen -------------------------------------------------
+  function setVal(form, name, val) {
+    const f = form.querySelector(`[name="${name}"]`);
+    if (f && val !== undefined && val !== null && val !== "") f.value = val;
+  }
+
+  function prefill(form, werte) {
+    // Abschaltzeit zuerst, damit die Nennstrom-Liste passt
+    if (werte.abschaltzeit) setVal(form, "abschaltzeit", werte.abschaltzeit);
+    form._fuelleNennstrom(werte.nennstrom);
+    Object.keys(werte).forEach((k) => {
+      if (k !== "abschaltzeit" && k !== "nennstrom") setVal(form, k, werte[k]);
+    });
+    if (werte.nennstrom) setVal(form, "nennstrom", werte.nennstrom);
+    form._recalc();
+  }
+
+  // ---- Öffentliche API -------------------------------------------------------
+  window.IKRechner = {
+    buildForm: buildForm,
+    prefill: prefill,
+    renderErgebnis: renderErgebnis,
+    // Formular in Container einhängen (Standalone-Seite)
+    mount: function (container) {
+      const form = buildForm();
+      container.appendChild(form);
+      return form;
+    },
+  };
+})();

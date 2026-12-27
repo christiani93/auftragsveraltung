@@ -28,6 +28,7 @@ from routes.messgeraete import bp as messgeraete_bp
 from routes.pdf_export import bp as pdf_bp
 from routes.protocols import bp as protocols_bp
 from routes.public import bp as public_bp
+from routes.rechner import bp as rechner_bp
 from routes.revisionen import bp as revisionen_bp
 from routes.vermietung import bp as vermietung_bp
 from routes.zeit import bp as zeit_bp
@@ -111,6 +112,7 @@ def create_app() -> Flask:
     app.register_blueprint(protocols_bp, url_prefix="/messprotokolle")
     app.register_blueprint(kontrolle_bp, url_prefix="/kontrolle")
     app.register_blueprint(messgeraete_bp, url_prefix="/messgeraete")
+    app.register_blueprint(rechner_bp, url_prefix="/rechner")
     app.register_blueprint(leistungsschalter_bp, url_prefix="/leistungsschalter")
     app.register_blueprint(auftraege_bp, url_prefix="/auftraege")
     app.register_blueprint(zeit_bp, url_prefix="/zeit")

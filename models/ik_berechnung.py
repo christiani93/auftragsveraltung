@@ -1,0 +1,263 @@
+"""Kurzschlussstrom- (IK) und Spannungsabfall-Berechnung.
+
+Nachbau des gewohnten Excel-Rechenblatts (Berechnung_IK). Alle vier Blätter
+nutzen dieselbe Formel — sie unterscheiden sich nur im Eingang (Startwert als
+gemessener Kurzschlussstrom IK_Anfang oder als Schleifenwiderstand Rs).
+
+Grundmodell (einphasig, L-PE/L-N):
+    Rs_anfang   = U / IK_anfang                     (falls IK gegeben)
+    R_leiter    = rho * Laenge / Querschnitt        (einfache Strecke)
+    R_schleife  = 2 * R_leiter                       (Hin- und Rückleiter)
+    Rs_total    = Rs_anfang + R_schleife
+    IK_ende     = U / Rs_total
+    IK_min      = IK_ende * Sicherheitsfaktor         (Mess-/Temperatur-Reserve)
+    UV_1ph      = I_betrieb * R_schleife              (Spannungsabfall)
+    UV_3ph      = UV_1ph * sqrt(3)/2
+    UV%_1ph     = UV_1ph / U * 100
+    UV%_3ph     = UV_3ph / 400 * 100
+
+Bewertung: IK_min >= Auslösestrom (aus der Tabelle, abhängig von Schutzorgan-
+Typ, Nennstrom und geforderter Abschaltzeit). Gleichwertig: IK_ende >=
+Auslösestrom / Sicherheitsfaktor.
+
+Gilt wenn Messgerätefehler < 5 %, Impedanzmessung und kompensierte Messleitungen.
+"""
+from __future__ import annotations
+
+import math
+import re
+from typing import Optional
+
+# Nennspannung Leiter-Neutral (einphasig)
+U_NENN = 230.0
+# Leiter-Leiter (dreiphasig), nur für den UV%-Bezug
+U_NENN_3PH = 400.0
+
+# Spezifischer Widerstand [Ohm*mm²/m] — Kupfer wie im Excel (0.0175).
+RHO = {
+    "cu": 0.0175,
+    "al": 0.0286,
+}
+
+SICHERHEITSFAKTOR_DEFAULT = 0.66  # 2/3-Regel für gemessene Werte
+
+# Leiterquerschnitte [mm²] — Reihe bis 240 (aus dem Daten-Blatt).
+QUERSCHNITTE = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]
+
+# Geforderte Abschaltzeiten [s].
+ABSCHALTZEITEN = [0.4, 5.0]
+
+# Schutzorgan-Typen (Tabellen-Spalten). Reihenfolge = Anzeige-Reihenfolge.
+SCHUTZORGAN_TYPEN = {
+    "diazed": "DIAZED träge",
+    "nh": "NH gG/gL",
+    "lsb": "LS Char. B",
+    "lsc": "LS Char. C",
+    "lsd": "LS Char. D",
+}
+
+# Erforderlicher Auslösestrom [A], damit das Schutzorgan innert der geforderten
+# Zeit abschaltet. None = Kombination existiert nicht (im Excel "fehler").
+# Reihenfolge je Nennstrom: diazed, nh, lsb, lsc, lsd
+_TABELLE_5S = {
+    6:   (20, 30, 30, 60, None),
+    10:  (40, 47, 50, 80, 100),
+    13:  (None, 60, 65, 90, 100),
+    16:  (60, 70, 80, 100, 110),
+    20:  (75, 85, 100, 150, 150),
+    25:  (100, 118, 125, 170, 170),
+    32:  (150, 156, 160, 220, 220),
+    40:  (160, 200, 200, 250, 250),
+    50:  (220, 260, 250, 300, 300),
+    63:  (280, 350, 315, 500, 500),
+    80:  (380, 452, 400, 500, 520),
+    100: (480, 573, 500, 600, 650),
+    125: (None, 750, 625, 750, 820),
+    160: (None, 995, None, None, None),
+    200: (None, 1290, None, None, None),
+    250: (None, 1665, None, None, None),
+    315: (None, 2080, None, None, None),
+    400: (None, 2720, None, None, None),
+    500: (None, 3580, None, None, None),
+    630: (None, 5100, None, None, None),
+}
+_TABELLE_04S = {
+    6:  (35, 47, 30, 60, 120),
+    10: (55, 80, 50, 100, 200),
+    13: (None, 100, 65, 130, 260),
+    16: (80, 123, 80, 160, 320),
+    20: (120, 156, 100, 200, 400),
+    25: (160, 213, 125, 250, 500),
+    32: (240, 270, 160, 320, 640),
+    40: (280, 360, 200, 400, 800),
+    50: (350, 479, 250, 500, 1000),
+    63: (510, 622, 315, 630, 1260),
+}
+
+_TYP_INDEX = {"diazed": 0, "nh": 1, "lsb": 2, "lsc": 3, "lsd": 4}
+
+
+def _tabelle(abschaltzeit: float) -> dict:
+    return _TABELLE_04S if float(abschaltzeit) <= 0.4 else _TABELLE_5S
+
+
+def nennstroeme(abschaltzeit: float) -> list[int]:
+    """Verfügbare Nennströme [A] für die gewählte Abschaltzeit."""
+    return sorted(_tabelle(abschaltzeit).keys())
+
+
+def erforderlicher_ik(typ: str, nennstrom: float, abschaltzeit: float) -> Optional[float]:
+    """Erforderlicher Auslösestrom [A] oder None, wenn die Kombination nicht
+    existiert (z.B. DIAZED 13 A oder LS über 125 A)."""
+    idx = _TYP_INDEX.get(normalisiere_typ(typ))
+    if idx is None:
+        return None
+    try:
+        n = int(round(float(nennstrom)))
+    except (TypeError, ValueError):
+        return None
+    zeile = _tabelle(abschaltzeit).get(n)
+    if not zeile:
+        return None
+    return zeile[idx]
+
+
+def normalisiere_typ(typ: Optional[str]) -> str:
+    """Freitext-Schutzorgan ('FI-LS C', 'NH', 'Diazed') -> Tabellen-Schlüssel.
+
+    LS ohne erkennbare Charakteristik wird als LS-C angenommen (häufigster Fall).
+    Rückgabe '' wenn nicht zuordenbar.
+    """
+    if not typ:
+        return ""
+    t = str(typ).strip().lower()
+    if "diazed" in t or "diaz" in t:
+        return "diazed"
+    if t.startswith("nh") or "gg" in t or "gl" in t:
+        return "nh"
+    # explizite Tabellen-Schlüssel direkt durchlassen
+    if t in _TYP_INDEX:
+        return t
+    # Charakteristik aus dem Text ziehen (B/C/D)
+    m = re.search(r"\b([bcd])\b", t) or re.search(r"(?:ls|char|charakteristik)[^a-z]*([bcd])", t)
+    if m:
+        return "ls" + m.group(1)
+    if "ls" in t:
+        return "lsc"  # LS ohne Charakteristik -> C annehmen
+    return ""
+
+
+def parse_querschnitt(text) -> Optional[float]:
+    """Querschnitt [mm²] aus Freitext wie '3x1.5mm²', 'TT 5x2.5', '16'
+    herausziehen. Nimmt die Zahl direkt vor einem optionalen 'mm²', sonst die
+    letzte Zahl im Text."""
+    if text is None:
+        return None
+    if isinstance(text, (int, float)):
+        return float(text)
+    s = str(text).replace(",", ".")
+    # bevorzugt die Zahl unmittelbar vor mm/mm²
+    m = re.search(r"(\d+(?:\.\d+)?)\s*mm", s, re.IGNORECASE)
+    if not m:
+        zahlen = re.findall(r"\d+(?:\.\d+)?", s)
+        if not zahlen:
+            return None
+        # bei 'AxB' (z.B. 3x1.5) ist der Querschnitt die zweite Zahl
+        m_ax = re.search(r"\d+(?:\.\d+)?\s*[x×]\s*(\d+(?:\.\d+)?)", s, re.IGNORECASE)
+        return float(m_ax.group(1)) if m_ax else float(zahlen[-1])
+    return float(m.group(1))
+
+
+def berechne(
+    *,
+    laenge: float,
+    querschnitt: float,
+    ik_anfang: Optional[float] = None,
+    rs_anfang: Optional[float] = None,
+    betriebsstrom: float = 0.0,
+    typ: str = "",
+    nennstrom: Optional[float] = None,
+    abschaltzeit: float = 0.4,
+    sicherheitsfaktor: float = SICHERHEITSFAKTOR_DEFAULT,
+    material: str = "cu",
+) -> dict:
+    """Vollständige IK-/UV-Berechnung einer Leitung.
+
+    Startwert entweder als ``ik_anfang`` [A] (Kurzschlussstrom am Anfang) oder
+    ``rs_anfang`` [Ohm] (Schleifenwiderstand am Anfang). Gibt ein Dict mit allen
+    Zwischen- und Endwerten sowie der Bewertung zurück.
+    """
+    rho = RHO.get(str(material).lower(), RHO["cu"])
+    laenge = float(laenge or 0)
+    querschnitt = float(querschnitt or 0)
+    betriebsstrom = float(betriebsstrom or 0)
+    sf = float(sicherheitsfaktor or SICHERHEITSFAKTOR_DEFAULT)
+
+    fehler = []
+    if querschnitt <= 0:
+        fehler.append("Querschnitt fehlt oder ist 0.")
+
+    # Start-Schleifenwiderstand bestimmen
+    if rs_anfang is not None and rs_anfang != "":
+        rs0 = float(rs_anfang)
+    elif ik_anfang:
+        rs0 = U_NENN / float(ik_anfang)
+    else:
+        rs0 = None
+        fehler.append("Startwert fehlt (IK am Anfang oder Rs angeben).")
+
+    r_leiter = rho * laenge / querschnitt if querschnitt > 0 else None
+    r_schleife = 2 * r_leiter if r_leiter is not None else None
+
+    ik_ende = ik_min = None
+    rs_total = None
+    if rs0 is not None and r_schleife is not None:
+        rs_total = rs0 + r_schleife
+        ik_ende = U_NENN / rs_total if rs_total > 0 else None
+        if ik_ende is not None:
+            ik_min = ik_ende * sf
+
+    # Spannungsabfall
+    uv_1ph = uv_3ph = uv_proz_1ph = uv_proz_3ph = None
+    if r_schleife is not None:
+        uv_1ph = betriebsstrom * r_schleife
+        uv_3ph = uv_1ph * math.sqrt(3) / 2
+        uv_proz_1ph = uv_1ph / U_NENN * 100
+        uv_proz_3ph = uv_3ph / U_NENN_3PH * 100
+
+    # Anforderung aus der Tabelle
+    erforderlich = erforderlicher_ik(typ, nennstrom, abschaltzeit) if (typ and nennstrom) else None
+    # Was IK_ende (vor Sicherheitsfaktor) mindestens sein müsste
+    erforderlich_ik_ende = (erforderlich / sf) if (erforderlich and sf) else None
+
+    bestanden = None
+    if erforderlich is not None and ik_min is not None:
+        bestanden = ik_min >= erforderlich
+
+    return {
+        "eingang": {
+            "laenge": laenge,
+            "querschnitt": querschnitt,
+            "betriebsstrom": betriebsstrom,
+            "typ": normalisiere_typ(typ),
+            "typ_label": SCHUTZORGAN_TYPEN.get(normalisiere_typ(typ), ""),
+            "nennstrom": nennstrom,
+            "abschaltzeit": abschaltzeit,
+            "sicherheitsfaktor": sf,
+            "material": str(material).lower(),
+        },
+        "rs_anfang": rs0,
+        "r_leiter": r_leiter,
+        "r_schleife": r_schleife,
+        "rs_total": rs_total,
+        "ik_ende": ik_ende,
+        "ik_min": ik_min,
+        "uv_1ph": uv_1ph,
+        "uv_3ph": uv_3ph,
+        "uv_prozent_1ph": uv_proz_1ph,
+        "uv_prozent_3ph": uv_proz_3ph,
+        "erforderlich": erforderlich,
+        "erforderlich_ik_ende": erforderlich_ik_ende,
+        "bestanden": bestanden,
+        "fehler": fehler,
+    }

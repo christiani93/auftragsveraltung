@@ -1,0 +1,75 @@
+"""Rechner — Kurzschlussstrom (IK) und Spannungsabfall.
+
+Standalone-Seite zum schnellen Durchrechnen plus JSON-API, die auch das
+Messpunkt-Modal im Messprotokoll nutzt.
+"""
+from __future__ import annotations
+
+from flask import Blueprint, jsonify, render_template, request
+
+from models.ik_berechnung import (
+    ABSCHALTZEITEN,
+    QUERSCHNITTE,
+    SCHUTZORGAN_TYPEN,
+    SICHERHEITSFAKTOR_DEFAULT,
+    berechne,
+    nennstroeme,
+    parse_querschnitt,
+)
+
+bp = Blueprint("rechner", __name__)
+
+
+def _f(wert):
+    """Formular-/JSON-Wert -> float oder None (leer bleibt leer)."""
+    if wert is None:
+        return None
+    s = str(wert).strip().replace(",", ".")
+    if s == "":
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+@bp.route("/ik")
+def ik_rechner():
+    return render_template(
+        "rechner/ik.html",
+        querschnitte=QUERSCHNITTE,
+        schutzorgan_typen=SCHUTZORGAN_TYPEN,
+        abschaltzeiten=ABSCHALTZEITEN,
+        nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+        sf_default=SICHERHEITSFAKTOR_DEFAULT,
+    )
+
+
+@bp.route("/ik/api", methods=["POST"])
+def ik_api():
+    d = request.get_json(silent=True) or request.form
+
+    # Querschnitt: Zahl direkt oder aus Kabel-Freitext ('3x1.5mm²')
+    querschnitt = _f(d.get("querschnitt"))
+    if querschnitt is None and d.get("kabel"):
+        querschnitt = parse_querschnitt(d.get("kabel"))
+
+    sf = _f(d.get("sicherheitsfaktor"))
+    if sf is None:
+        sf = SICHERHEITSFAKTOR_DEFAULT
+
+    abschaltzeit = _f(d.get("abschaltzeit")) or 0.4
+
+    ergebnis = berechne(
+        laenge=_f(d.get("laenge")) or 0,
+        querschnitt=querschnitt or 0,
+        ik_anfang=_f(d.get("ik_anfang")),
+        rs_anfang=_f(d.get("rs_anfang")),
+        betriebsstrom=_f(d.get("betriebsstrom")) or 0,
+        typ=d.get("typ") or d.get("sicherungstyp") or "",
+        nennstrom=_f(d.get("nennstrom")),
+        abschaltzeit=abschaltzeit,
+        sicherheitsfaktor=sf,
+        material=d.get("material") or "cu",
+    )
+    return jsonify(ergebnis)

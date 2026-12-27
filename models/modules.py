@@ -10,7 +10,7 @@ MODULE = {
     "auftraege":  {"label": "Aufträge",         "blueprints": ("auftraege",)},
     "zeit":       {"label": "Zeiterfassung",    "blueprints": ("zeit",)},
     "kunden":     {"label": "Kunden & Anlagen", "blueprints": ("customers", "revisionen", "installations", "leistungsschalter")},
-    "pruefung":   {"label": "Kontrolle (Messprotokolle & Messgeräte)", "blueprints": ("protocols", "messgeraete")},
+    "pruefung":   {"label": "Kontrolle (Messprotokolle & Messgeräte)", "blueprints": ("protocols", "messgeraete", "rechner")},
     "vermietung": {"label": "Verleih",          "blueprints": ("vermietung",)},
     "lager":      {"label": "Lagermaterial",    "blueprints": ("lager",)},
 }
