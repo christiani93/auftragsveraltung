@@ -7,12 +7,19 @@ Stand: 2026-12-27
 
 ## Neu (2026-12-27): Elektro-Rechner (live auf Server)
 
-IK-/Spannungsabfall-Rechner und Querschnitt-Rechner sind gebaut + deployed
-(Modul `pruefung`, `models/ik_berechnung.py` + `models/querschnitt_berechnung.py`,
-`routes/rechner.py`, `/rechner/ik` + `/rechner/querschnitt`). Details siehe Memory
-`project_ik_rechner` / `project_querschnitt_rechner`.
+IK-/Spannungsabfall-Rechner, Querschnitt-Rechner und Leitungs-Check ("Rückrechner")
+sind gebaut + deployed (Modul `pruefung`, `models/ik_berechnung.py` +
+`models/querschnitt_berechnung.py` + `models/leitung_pruefung.py`, `routes/rechner.py`,
+`/rechner/ik` + `/rechner/querschnitt` + `/rechner/leitung`). Details siehe Memory
+`project_ik_rechner` / `project_querschnitt_rechner` / `project_leitung_pruefer`.
 
 Offen:
+- **Tab. 3 (Verlegearten-Zuordnung) — Verlegeart-Assistent**: gewünscht (2026-12-27),
+  damit die Verlegeart A1–G aus der konkreten Installationssituation bestimmt werden
+  kann (statt Fachwissen beim Dropdown). Brauche von Chris den Screenshot/Inhalt von
+  NIN 5.2.3 Tab. 3 (die nummerierten Installationsbeispiele + zugeordnete Referenz-
+  Verlegeart). "(2–5)" noch zu klären. Dann als Auswahl-Helfer in Querschnitt-Rechner
+  + Leitungs-Check einbauen. KEINE Daten raten (Sicherheit).
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
   Teilweise erledigt (2026-12-27). Scharfer Screenshot bestätigt: die Quelle (NIN-PDF)
   druckt diese Spalte AB 50 mm² selbst fehlerhaft (2L < 3L, physikalisch unmöglich;
