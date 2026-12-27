@@ -191,6 +191,44 @@ def list_installations():
     return render_template("installations/list.html", rows=rows)
 
 
+@bp.route("/dokumentation-offen")
+def dokumentation_offen():
+    """Aufgabenliste: Verteilungen, denen das Schema und/oder die Legende fehlt."""
+    kunden_index = {k["id"]: k for k in kunden.list()}
+    anlage_index = {a["id"]: a for a in anlagen.list()}
+    rows = []
+    for teil in anlagenteile.list():
+        if teil.get("typ") != "Verteilung":
+            continue
+        anlage = anlage_index.get(teil.get("anlage_id"))
+        if not anlage:
+            continue
+        kategorien = {d.get("kategorie") for d in (teil.get("anhang") or [])}
+        fehlt_schema = "schema" not in kategorien
+        fehlt_legende = "legende" not in kategorien
+        if not (fehlt_schema or fehlt_legende):
+            continue
+        rows.append({
+            "kunde": kunden_index.get(anlage.get("kunde_id")),
+            "anlage": anlage,
+            "teil": teil,
+            "fehlt_schema": fehlt_schema,
+            "fehlt_legende": fehlt_legende,
+        })
+    rows.sort(key=lambda r: (
+        (r["kunde"]["name"] if r["kunde"] else "").lower(),
+        (r["anlage"]["bezeichnung"] or "").lower(),
+        (r["teil"].get("bezeichnung") or "").lower(),
+    ))
+    beide = sum(1 for r in rows if r["fehlt_schema"] and r["fehlt_legende"])
+    return render_template(
+        "installations/dokumentation_offen.html",
+        rows=rows,
+        anzahl=len(rows),
+        anzahl_beide=beide,
+    )
+
+
 @bp.route("/neu", methods=["GET", "POST"])
 def new_installation():
     if request.method == "POST":
