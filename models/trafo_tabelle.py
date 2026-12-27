@@ -54,6 +54,61 @@ def trafo_fuer_kva(kva) -> Optional[dict]:
     return None
 
 
+def _trafo_aus_eigenen_daten(kva, uk_prozent, pcu_w, u_ll, tabelle) -> Optional[dict]:
+    """Baut einen Trafo-Datensatz (wie eine Tabellenzeile) aus den Nenndaten eines
+    konkreten Trafos: Nennleistung S_N [kVA], Kurzschlussspannung u_K [%] und
+    optional Kurzschlussverluste P_Cu [W]. Damit wird der Kurzschlussstrom genauer
+    als der Tabellen-Richtwert — die Werte stehen auf dem Trafo-Typenschild.
+
+        Z_T = u_K/100 · U² / S_N
+        R_T = P_Cu · U² / S_N²         (falls P_Cu bekannt; sonst R/X-Verhältnis
+                                        aus der nächsten Tabellenzeile, sonst rein
+                                        induktiv angenommen)
+        X_T = √(Z_T² − R_T²)
+    """
+    try:
+        sn = float(kva) * 1000.0  # VA
+        uk = float(uk_prozent)
+    except (TypeError, ValueError):
+        return None
+    if sn <= 0 or uk <= 0:
+        return None
+
+    in_a = sn / (math.sqrt(3) * u_ll)
+    zt = uk / 100.0 * u_ll * u_ll / sn  # Ohm
+
+    rt = None
+    pcu = None
+    try:
+        pcu = float(pcu_w) if pcu_w not in (None, "") else None
+    except (TypeError, ValueError):
+        pcu = None
+    if pcu and pcu > 0:
+        rt = pcu * u_ll * u_ll / (sn * sn)
+    elif tabelle and tabelle.get("zt_mohm"):
+        # R/X-Verhältnis der nächsten Standardgrösse übernehmen
+        rt = (tabelle["rt_mohm"] / 1000.0) * (zt / (tabelle["zt_mohm"] / 1000.0))
+    else:
+        rt = 0.0  # ohne Verlustangabe konservativ rein induktiv
+    rt = min(rt, zt)
+    xt = math.sqrt(max(zt * zt - rt * rt, 0.0))
+
+    ik3 = u_ll / (math.sqrt(3) * zt)
+    return {
+        "kva": kva,
+        "in_a": in_a,
+        "uk_prozent": uk,
+        "rt_mohm": rt * 1000.0,
+        "xt_mohm": xt * 1000.0,
+        "zt_mohm": zt * 1000.0,
+        "ik1_ka": ik3 / 1000.0,  # L-PE ≈ I_k3 (gleiche Annahme wie Tabelle)
+        "ik2_ka": ik3 * math.sqrt(3) / 2 / 1000.0,
+        "ik3_ka": ik3 / 1000.0,
+        "p0_w": None,
+        "pcu_w": pcu,
+    }
+
+
 def berechne_einspeisung(
     *,
     kva,
@@ -62,6 +117,9 @@ def berechne_einspeisung(
     adern_parallel: int = 1,
     material: str = "cu",
     trafo_anzahl: int = 1,
+    uk_prozent=None,
+    pcu_w=None,
+    u_sekundaer=None,
 ) -> dict:
     """Kurzschlussstrom am Speisepunkt (Trafo-Sekundär) und — bei angegebenem
     Speisekabel — an der Hauptverteilung.
@@ -75,10 +133,24 @@ def berechne_einspeisung(
     geteilt, der Kurzschlussstrom an der Sammelschiene steigt entsprechend
     (z.B. 2× 630 kVA ⇒ ~doppelter Ik). Ein optionales Speisekabel liegt NACH
     der Sammelschiene (gemeinsamer Abgang zur Hauptverteilung).
+
+    ``uk_prozent`` (+ optional ``pcu_w`` und ``u_sekundaer``) aktiviert die
+    genauere Berechnung aus den Nenndaten eines konkreten Trafos (Typenschild)
+    statt des Tabellen-Richtwerts.
     """
-    t = trafo_fuer_kva(kva)
+    u_ll = float(u_sekundaer) if u_sekundaer not in (None, "", 0, "0") else U_LL
+    tabelle = trafo_fuer_kva(kva)
+
+    if uk_prozent not in (None, ""):
+        t = _trafo_aus_eigenen_daten(kva, uk_prozent, pcu_w, u_ll, tabelle)
+        quelle = "eigen"
+    else:
+        t = tabelle
+        quelle = "tabelle"
+        u_ll = U_LL  # Tabelle ist auf 400 V bezogen
     if t is None:
-        return {"fehler": "Kein Trafo für diese Nennleistung hinterlegt."}
+        return {"fehler": "Trafo-Daten unvollständig: Nennleistung (kVA) wählen "
+                          "oder eigene Daten (S_N + u_K) eintragen."}
 
     rho = RHO_AL if str(material).lower() == "al" else RHO_CU
     L = float(kabel_laenge or 0)
@@ -96,12 +168,12 @@ def berechne_einspeisung(
     r_ges = rt + r_kabel
     x_ges = xt + x_kabel
     z_ges = math.hypot(r_ges, x_ges)
-    ik3 = U_LL / (math.sqrt(3) * z_ges) if z_ges > 0 else None
+    ik3 = u_ll / (math.sqrt(3) * z_ges) if z_ges > 0 else None
 
-    # Einpoliger (L-PE/L-N) Kurzschlussstrom am Speisepunkt: Richtwert aus der
-    # Tabelle (I_k1), bei m parallelen Trafos ×m (Schleifenwiderstand /m). Für
-    # die Weiterverwendung im IK-/Leitungs-Rechner als "IK am Anfang" wird dieser
-    # Wert, reduziert um das Speisekabel, geliefert.
+    # Einpoliger (L-PE/L-N) Kurzschlussstrom am Speisepunkt: I_k1 (= I_k3-Annahme),
+    # bei m parallelen Trafos ×m (Schleifenwiderstand /m). Für die Weiterverwendung
+    # im IK-/Leitungs-Rechner als "IK am Anfang" wird dieser Wert, reduziert um das
+    # Speisekabel, geliefert.
     ik1_trafo_einzel = t["ik1_ka"] * 1000.0
     ik1_trafo = ik1_trafo_einzel * m
     rs1_trafo = U_LN / ik1_trafo if ik1_trafo > 0 else None
@@ -115,13 +187,17 @@ def berechne_einspeisung(
     hat_kabel = L > 0 and A > 0
     return {
         "trafo": t,
+        "quelle": quelle,
+        "u_ll": u_ll,
+        "in_a": t["in_a"],
+        "in_gesamt_a": t["in_a"] * m,
         "material": str(material).lower(),
         "anzahl": m,
         "kabel": {"laenge": L, "querschnitt": A, "parallel": n} if hat_kabel else None,
         "r_ges_mohm": r_ges * 1000.0,
         "x_ges_mohm": x_ges * 1000.0,
         "z_ges_mohm": z_ges * 1000.0,
-        # Speisepunkt (Sammelschiene) — Tabellenwert × Anzahl paralleler Trafos:
+        # Speisepunkt (Sammelschiene) — × Anzahl paralleler Trafos:
         "ik3_trafo_a": t["ik3_ka"] * 1000.0 * m,
         "ik2_trafo_a": t["ik2_ka"] * 1000.0 * m,
         "ik1_trafo_a": ik1_trafo,

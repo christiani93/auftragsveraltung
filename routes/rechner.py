@@ -160,13 +160,18 @@ def einspeisung_rechner():
 @bp.route("/einspeisung/api", methods=["POST"])
 def einspeisung_api():
     d = request.get_json(silent=True) or request.form
+    # Eigene Nennleistung (freies Feld) hat Vorrang vor der Dropdown-Auswahl.
+    kva = _f(d.get("kva_eigen")) or _f(d.get("kva"))
     ergebnis = berechne_einspeisung(
-        kva=_f(d.get("kva")),
+        kva=kva,
         kabel_laenge=_f(d.get("kabel_laenge")) or 0,
         kabel_querschnitt=_f(d.get("kabel_querschnitt")) or 0,
         adern_parallel=int(_f(d.get("adern_parallel")) or 1),
         material=d.get("material") or "cu",
         trafo_anzahl=int(_f(d.get("trafo_anzahl")) or 1),
+        uk_prozent=_f(d.get("uk_prozent")),
+        pcu_w=_f(d.get("pcu_w")),
+        u_sekundaer=_f(d.get("u_sekundaer")),
     )
     return jsonify(ergebnis)
 

@@ -21,6 +21,36 @@
                title="z.B. 2 = zwei baugleiche Trafos parallel auf dieselbe Sammelschiene">
       </div>
     </div>
+
+    <div class="fw-semibold small text-muted mt-3 mb-1">
+      Optional: eigene Trafo-Nenndaten (genauer — vom Typenschild)
+    </div>
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">S<sub>N</sub> eigen [kVA]</label>
+        <input type="number" step="any" name="kva_eigen" class="form-control form-control-sm"
+               placeholder="überschreibt Auswahl">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">u<sub>K</sub> [%]</label>
+        <input type="number" step="any" name="uk_prozent" class="form-control form-control-sm"
+               placeholder="z.B. 4 oder 6">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">P<sub>Cu</sub> [W]</label>
+        <input type="number" step="any" name="pcu_w" class="form-control form-control-sm"
+               placeholder="Kurzschlussverluste">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">U Sekundär [V]</label>
+        <input type="number" step="any" name="u_sekundaer" class="form-control form-control-sm"
+               placeholder="400">
+      </div>
+    </div>
+    <div class="form-text">
+      Sobald u<sub>K</sub> eingetragen ist, wird aus S<sub>N</sub>/u<sub>K</sub>/P<sub>Cu</sub> gerechnet
+      (Z<sub>T</sub> = u<sub>K</sub>·U²/S<sub>N</sub>, R<sub>T</sub> aus P<sub>Cu</sub>) statt des Tabellen-Richtwerts.
+    </div>
     <div class="fw-semibold small text-muted mt-3 mb-1">Optional: Speisekabel (Trafo → Hauptverteilung)</div>
     <div class="row g-2">
       <div class="col-6 col-md-3">

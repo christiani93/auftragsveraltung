@@ -1453,7 +1453,9 @@ def teil_last_kw(teil: Dict[str, Any]) -> Optional[float]:
 # Trafo-Einspeisung als Wurzel: Felder, die am Anlagenteil gespeichert werden,
 # um den Wurzel-Ik aus einem Verteiltrafo (statt gemessen) zu berechnen.
 TRAFO_EINSPEISUNG_FELDER = (
-    "trafo_kva", "trafo_anzahl", "trafo_kabel_laenge", "trafo_kabel_querschnitt",
+    "trafo_kva", "trafo_kva_eigen", "trafo_anzahl",
+    "trafo_uk_prozent", "trafo_pcu_w", "trafo_u_sekundaer",
+    "trafo_kabel_laenge", "trafo_kabel_querschnitt",
     "trafo_kabel_material", "trafo_adern_parallel",
 )
 
@@ -1465,7 +1467,7 @@ def trafo_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
     """
     if not teil:
         return None
-    kva = _to_float(teil.get("trafo_kva"))
+    kva = _to_float(teil.get("trafo_kva_eigen")) or _to_float(teil.get("trafo_kva"))
     if not kva:
         return None
     r = berechne_einspeisung(
@@ -1475,6 +1477,9 @@ def trafo_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
         adern_parallel=int(_to_float(teil.get("trafo_adern_parallel")) or 1),
         material=teil.get("trafo_kabel_material") or "cu",
         trafo_anzahl=int(_to_float(teil.get("trafo_anzahl")) or 1),
+        uk_prozent=_to_float(teil.get("trafo_uk_prozent")),
+        pcu_w=_to_float(teil.get("trafo_pcu_w")),
+        u_sekundaer=_to_float(teil.get("trafo_u_sekundaer")),
     )
     if r.get("fehler"):
         return None
@@ -1496,16 +1501,22 @@ def wurzel_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
 def ik_durch_leitung(teil: Dict[str, Any], ik_anfang: Optional[float]) -> Optional[float]:
     """Berechneter Kurzschlussstrom am Ende der Zuleitung dieses Anlagenteils:
     der vorgelagerte Ik, reduziert um den Widerstand der eigenen Leitung
-    (Querschnitt aus `kabel`, Länge `leitung_laenge_m`, Material `leitung_material`).
-    Ohne Leitungsdaten wird der vorgelagerte Wert unverändert durchgereicht."""
+    (Einzelader-Querschnitt aus `kabel`, Länge `leitung_laenge_m`, Material
+    `leitung_material`, parallele Adern `leitung_adern_parallel`).
+
+    Parallele Leitungen: der Querschnitt im `kabel`-Feld ist der EINZELADER-Wert
+    (z.B. 150 mm²); die Anzahl paralleler Adern senkt den Widerstand entsprechend
+    (effektiver Querschnitt = Einzelader × Anzahl). Ohne Leitungsdaten wird der
+    vorgelagerte Wert unverändert durchgereicht."""
     if ik_anfang is None:
         return None
     qs = _parse_querschnitt(teil.get("kabel")) if teil.get("kabel") else None
     laenge = _to_float(teil.get("leitung_laenge_m"))
     if not qs or not laenge:
         return ik_anfang
+    parallel = max(int(_to_float(teil.get("leitung_adern_parallel")) or 1), 1)
     r = _ik_berechne(
-        laenge=laenge, querschnitt=qs, ik_anfang=ik_anfang,
+        laenge=laenge, querschnitt=qs * parallel, ik_anfang=ik_anfang,
         material=teil.get("leitung_material") or "cu",
     )
     return r.get("ik_ende") or ik_anfang

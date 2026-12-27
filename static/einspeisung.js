@@ -61,9 +61,10 @@
     ziel.innerHTML = `
       <div class="row g-2">
         <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100">
-          <div class="text-muted small">Trafo ${kvaLabel} kVA · I<sub>N</sub></div>
+          <div class="text-muted small">Trafo ${kvaLabel} kVA · I<sub>N</sub>${r.quelle === "eigen" ? ' <span class="badge bg-info text-dark">eigene Daten</span>' : ""}</div>
           <div class="fs-5 fw-bold">${fmt(t.in_a * anzahl, 0)} A</div>
-          <div class="text-muted small">u<sub>K</sub> ${fmt(t.uk_prozent, 0)} % · Z<sub>T</sub> ${fmt(t.zt_mohm / anzahl, 2)} mΩ${anzahl > 1 ? " (" + anzahl + " ∥)" : ""}</div>
+          <div class="text-muted small">${anzahl > 1 ? fmt(t.in_a, 0) + " A je Trafo · " : ""}u<sub>K</sub> ${fmt(t.uk_prozent, 1)} % · Z<sub>T</sub> ${fmt(t.zt_mohm / anzahl, 2)} mΩ${anzahl > 1 ? " (" + anzahl + " ∥)" : ""}</div>
+          <div class="text-muted small">R<sub>T</sub> ${fmt(t.rt_mohm / anzahl, 2)} · X<sub>T</sub> ${fmt(t.xt_mohm / anzahl, 2)} mΩ</div>
         </div></div>
         <div class="col-6 col-lg-3"><div class="border rounded p-2 h-100">
           <div class="text-muted small">Kurzschluss am Speisepunkt${anzahl > 1 ? " (Sammelschiene)" : " (Trafo-Klemmbrett)"}</div>

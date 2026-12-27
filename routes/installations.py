@@ -119,7 +119,11 @@ def _form_to_teil(form) -> dict:
         # Einspeisung ab Netztrafo (Wurzel): berechnet den Ik, wenn kein Wert
         # gemessen wurde — siehe models.repos.trafo_ik_a / wurzel_ik_a.
         "trafo_kva": form.get("trafo_kva", "").strip() or None,
+        "trafo_kva_eigen": form.get("trafo_kva_eigen", "").strip() or None,
         "trafo_anzahl": form.get("trafo_anzahl", "").strip() or None,
+        "trafo_uk_prozent": form.get("trafo_uk_prozent", "").strip() or None,
+        "trafo_pcu_w": form.get("trafo_pcu_w", "").strip() or None,
+        "trafo_u_sekundaer": form.get("trafo_u_sekundaer", "").strip() or None,
         "trafo_kabel_laenge": form.get("trafo_kabel_laenge", "").strip() or None,
         "trafo_kabel_querschnitt": form.get("trafo_kabel_querschnitt", "").strip() or None,
         "trafo_kabel_material": form.get("trafo_kabel_material", "").strip() or None,
@@ -130,6 +134,7 @@ def _form_to_teil(form) -> dict:
         # (vorgelagerter Ik, reduziert um diese Leitung).
         "leitung_laenge_m": form.get("leitung_laenge_m", "").strip() or None,
         "leitung_material": form.get("leitung_material", "").strip() or None,
+        "leitung_adern_parallel": form.get("leitung_adern_parallel", "").strip() or None,
         "sicherungsnr": form.get("sicherungsnr", "").strip(),
         "sicherungstyp": form.get("sicherungstyp", "").strip(),
         "charakteristik": form.get("charakteristik", "").strip(),

@@ -118,11 +118,40 @@
             <input type="text" inputmode="numeric" name="trafo_adern_parallel" class="form-control form-control-sm es-in"
                    value="{{ teil.trafo_adern_parallel or '' }}" placeholder="1">
           </div>
-          <div class="col-12 col-md-2">
+        </div>
+
+        <div class="small text-muted mt-2 mb-1">Optional: eigene Trafo-Nenndaten (genauer — vom Typenschild)</div>
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">S<sub>N</sub> eigen [kVA]</label>
+            <input type="text" inputmode="decimal" name="trafo_kva_eigen" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_kva_eigen or '' }}" placeholder="überschreibt Auswahl">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">u<sub>K</sub> [%]</label>
+            <input type="text" inputmode="decimal" name="trafo_uk_prozent" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_uk_prozent or '' }}" placeholder="z.B. 4 / 6">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">P<sub>Cu</sub> [W]</label>
+            <input type="text" inputmode="decimal" name="trafo_pcu_w" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_pcu_w or '' }}" placeholder="Kurzschl.-verluste">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">U Sekundär [V]</label>
+            <input type="text" inputmode="decimal" name="trafo_u_sekundaer" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_u_sekundaer or '' }}" placeholder="400">
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="small text-muted">Nennstrom I<sub>N</sub></div>
+            <div class="fw-bold" id="trafo-in-ausgabe">–</div>
+          </div>
+          <div class="col-6 col-md-2">
             <div class="small text-muted">Berechneter Ik (L-PE)</div>
-            <div class="fs-6 fw-bold" id="trafo-ik-ausgabe">–</div>
+            <div class="fw-bold" id="trafo-ik-ausgabe">–</div>
           </div>
         </div>
+        <div class="form-text">Sobald u<sub>K</sub> eingetragen ist, wird aus S<sub>N</sub>/u<sub>K</sub>/P<sub>Cu</sub> gerechnet statt des Tabellen-Richtwerts.</div>
       </div>
     </div>
 
@@ -143,18 +172,28 @@
       <label class="form-label">Sicherungstyp (LS / NH etc.)</label>
       <input type="text" name="sicherungstyp" class="form-control" value="{{ teil.sicherungstyp or '' }}" placeholder="z.B. LS B16 / FI-LS">
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
       <label class="form-label">Zuleitung Länge [m]</label>
       <input type="text" inputmode="decimal" name="leitung_laenge_m" class="form-control"
              value="{{ teil.leitung_laenge_m or '' }}" placeholder="für Ik-Berechnung">
-      <small class="text-muted">Mit Querschnitt (aus Kabel) wird der gerechnete Ik an diesem Punkt bestimmt.</small>
     </div>
-    <div class="col-md-3">
+    <div class="col-md-2">
       <label class="form-label">Zuleitung Material</label>
       <select name="leitung_material" class="form-select">
         <option value="cu" {% if (teil.leitung_material or 'cu') == 'cu' %}selected{% endif %}>Kupfer</option>
         <option value="al" {% if teil.leitung_material == 'al' %}selected{% endif %}>Aluminium</option>
       </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">Adern parallel</label>
+      <input type="text" inputmode="numeric" name="leitung_adern_parallel" class="form-control"
+             value="{{ teil.leitung_adern_parallel or '' }}" placeholder="1">
+    </div>
+    <div class="col-12">
+      <small class="text-muted">
+        Für den gerechneten Ik: Länge × <strong>Einzelader-Querschnitt</strong> (aus dem Kabel-Feld, z.B. „4×150" ⇒ 150 mm²).
+        Bei paralleler Leitung den Einzelader-Querschnitt eintragen und „Adern parallel" auf die Anzahl setzen (z.B. 2) — nicht den summierten Querschnitt.
+      </small>
     </div>
     <div class="col-md-2">
       <label class="form-label">Charakteristik</label>
@@ -336,7 +375,13 @@
     const block = document.getElementById("trafo-wurzel-block");
     const kva = document.getElementById("trafo-kva");
     const ausgabe = document.getElementById("trafo-ik-ausgabe");
+    const inAusgabe = document.getElementById("trafo-in-ausgabe");
     if (!parentSel || !block || !kva) return;
+
+    function val(name) {
+      const el = block.querySelector('[name="' + name + '"]');
+      return el ? el.value : "";
+    }
 
     function toggleBlock() {
       block.style.display = parentSel.value ? "none" : "";
@@ -352,26 +397,37 @@
       clearTimeout(timer);
       timer = setTimeout(doCalc, 200);
     }
+    function setAusgabe(ikText, inText) {
+      ausgabe.textContent = ikText;
+      if (inAusgabe) inAusgabe.textContent = inText;
+    }
     function doCalc() {
-      if (!kva.value) { ausgabe.textContent = "–"; return; }
-      const form = kva.closest("form");
+      // Trafo entweder per Dropdown ODER eigene Nennleistung
+      if (!kva.value && !val("trafo_kva_eigen")) { setAusgabe("–", "–"); return; }
       const d = {
         kva: kva.value,
-        trafo_anzahl: (form.querySelector('[name="trafo_anzahl"]') || {}).value || "",
-        kabel_laenge: (form.querySelector('[name="trafo_kabel_laenge"]') || {}).value || "",
-        kabel_querschnitt: (form.querySelector('[name="trafo_kabel_querschnitt"]') || {}).value || "",
-        adern_parallel: (form.querySelector('[name="trafo_adern_parallel"]') || {}).value || "",
-        material: (form.querySelector('[name="trafo_kabel_material"]') || {}).value || "cu",
+        kva_eigen: val("trafo_kva_eigen"),
+        trafo_anzahl: val("trafo_anzahl"),
+        uk_prozent: val("trafo_uk_prozent"),
+        pcu_w: val("trafo_pcu_w"),
+        u_sekundaer: val("trafo_u_sekundaer"),
+        kabel_laenge: val("trafo_kabel_laenge"),
+        kabel_querschnitt: val("trafo_kabel_querschnitt"),
+        adern_parallel: val("trafo_adern_parallel"),
+        material: val("trafo_kabel_material") || "cu",
       };
       fetch("{{ url_for('rechner.einspeisung_api') }}", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(d),
       }).then((r) => r.json()).then((r) => {
-        if (!r || r.fehler) { ausgabe.textContent = "–"; return; }
+        if (!r || r.fehler) { setAusgabe("–", "–"); return; }
         const ik = (r.ik1_a != null) ? r.ik1_a : r.ik1_trafo_a;
-        ausgabe.textContent = fmtKA(ik);
-      }).catch(() => { ausgabe.textContent = "–"; });
+        const inText = r.in_gesamt_a != null
+          ? Math.round(r.in_gesamt_a).toLocaleString("de-CH") + " A"
+          : "–";
+        setAusgabe(fmtKA(ik), inText);
+      }).catch(() => { setAusgabe("–", "–"); });
     }
 
     parentSel.addEventListener("change", toggleBlock);
