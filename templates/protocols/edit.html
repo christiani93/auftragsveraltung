@@ -256,6 +256,7 @@
 
 <script>
   window.IK_OPTIONS = {{ ik_options | tojson }};
+  window.SICHERUNG_INFO = {{ sicherungstypen | tojson }};
 </script>
 <script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
 <script>
@@ -291,6 +292,13 @@
     return ax ? ax[1] : "";
   }
 
+  // Verteilungen dürfen nach NIN mit 5 s statt 0.4 s abschalten (keine direkt
+  // angeschlossenen Endverbraucher/Steckdosen) — aus der Zeilen-Spalte "Verteilung?".
+  // Werte exakt wie die <option value> im Abschaltzeit-Dropdown ("0.4"/"5.0").
+  function abschaltzeitAusZeile(tr) {
+    return zeilenFeld(tr, "ist_verteilung") === "Ja" ? "5.0" : "0.4";
+  }
+
   function ikRechnerFuerZeile(tr) {
     ikAktuelleZeile = tr;
     const body = document.getElementById("ik-modal-body");
@@ -307,6 +315,7 @@
       typ: schutzorganTypAusZeile(tr),
       nennstrom: zeilenFeld(tr, "sicherung_a"),
       betriebsstrom: zeilenFeld(tr, "betriebsstrom_a"),
+      abschaltzeit: abschaltzeitAusZeile(tr),
     });
     // Kabel-Freitext -> Querschnitt-Feld vorbelegen (über die API-Antwort unnötig, aber sichtbar)
     const qs = ikForm.querySelector('[name="querschnitt"]');
@@ -334,6 +343,7 @@
     setzen("typ", schutzorganTypAusZeile(tr));
     setzen("nennstrom", zeilenFeld(tr, "sicherung_a"));
     setzen("betriebsstrom", zeilenFeld(tr, "betriebsstrom_a"));
+    params.set("abschaltzeit", abschaltzeitAusZeile(tr));
     if (window.IK_ANFANG_VERTEILUNG != null) params.set("ik_anfang", window.IK_ANFANG_VERTEILUNG);
     window.open(LEITUNG_RECHNER_URL + "?" + params.toString(), "_blank");
   }

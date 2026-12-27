@@ -1,11 +1,13 @@
 """Leitungs-Check ("Rückrechner").
 
-Prüft eine KONKRETE Leitung — fester Querschnitt, Länge, Schutzorgan — gegen die
-drei NIN-Bedingungen, inkl. aller Korrekturfaktoren:
+Prüft eine KONKRETE Leitung — fester Querschnitt, Länge, Schutzorgan — gegen
+vier NIN-Bedingungen, inkl. aller Korrekturfaktoren:
 
   1. Überlastschutz / Belastbarkeit:  Iz = I_Tabelle · f_Temp · f_Häufung  ≥  In
   2. Spannungsabfall:                 ΔU%  ≤  Grenzwert (Richtwert 3 %)
   3. Kurzschlussschutz / Abschaltung: IK_min am Leitungsende  ≥  Auslösestrom
+  4. Kurzschlussfestigkeit Leiter (therm., 4.3.1 Tab. 2): zulässige Dauer
+     t = (k·S/I)² am Leitungsende  ≥  angenommene Abschaltzeit
 
 Statt die Berechnung "welcher Querschnitt für diesen Strom" (querschnitt_berechnung)
 dreht dieser Check die Frage um: "reicht DIESER Querschnitt für DIESES Schutzorgan
@@ -13,16 +15,21 @@ dreht dieser Check die Frage um: "reicht DIESER Querschnitt für DIESES Schutzor
 Formeln):
   * Belastbarkeit + Korrekturfaktoren -> models.querschnitt_berechnung
   * Schleifenwiderstand / IK / Spannungsabfall + Auslöse-Tabelle -> models.ik_berechnung
+  * Thermische Kurzschlussfestigkeit (k-Faktor) -> models.kurzschlussfestigkeit
 
 Ist der Kurzschlussstrom am Leitungsanfang (Speisepunkt) nicht bekannt, wird er
 zurückgerechnet: der minimale IK_Anfang (bzw. maximale Rs_Anfang), damit das
-Schutzorgan am Leitungsende noch in der geforderten Zeit abschaltet.
+Schutzorgan am Leitungsende noch in der geforderten Zeit abschaltet. Bedingung 4
+wird in diesem Fall mit dem zurückgerechneten Mindest-IK geprüft (konservativ:
+wäre der IK am Anfang höher, würde das Schutzorgan schneller als angenommen
+auslösen — die angenommene Abschaltzeit bliebe also die massgebliche Dauer).
 """
 from __future__ import annotations
 
 from typing import Optional
 
 from models import ik_berechnung as ik
+from models import kurzschlussfestigkeit as ksf
 from models import querschnitt_berechnung as qb
 
 # Spannungsabfall-Richtwert [%] (gängige NIN-Empfehlung; einstellbar).
@@ -184,10 +191,28 @@ def pruefe_leitung(
                 "aus. Kürzere Leitung oder grösserer Querschnitt nötig."
             )
 
+    # --- 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2) ----------------
+    # Massgeblicher Ik: gemessener/berechneter Ik-Ende, sonst (falls IK-Anfang
+    # unbekannt) der für die Abschaltbedingung minimal nötige Ik-Ende — die
+    # konservative Annahme für genau den Grenzfall, den Bedingung 3 prüft.
+    ik_fuer_therm = res.get("ik_ende")
+    ik_therm_quelle = "ik_ende"
+    if ik_fuer_therm is None and erforderlich is not None and sf:
+        ik_fuer_therm = erforderlich / sf
+        ik_therm_quelle = "mindest_ik_ende"
+    kurzschlussfestigkeit = ksf.pruefe_kurzschlussfestigkeit(
+        isolierung=isolierung, material=material, querschnitt=querschnitt,
+        ik=ik_fuer_therm, abschaltzeit=abschaltzeit,
+    )
+    if kurzschlussfestigkeit is not None:
+        kurzschlussfestigkeit["ik_quelle"] = ik_therm_quelle
+
     # --- Gesamturteil -------------------------------------------------------------
     teil = [belastbarkeit["bestanden"], spannungsabfall["bestanden"]]
     if startwert_bekannt and abschaltung["bestanden"] is not None:
         teil.append(abschaltung["bestanden"])
+    if kurzschlussfestigkeit is not None:
+        teil.append(kurzschlussfestigkeit["bestanden"])
     if any(t is False for t in teil):
         gesamt = False
     elif any(t is None for t in teil) or not startwert_bekannt or abschaltung["unmoeglich"]:
@@ -216,6 +241,7 @@ def pruefe_leitung(
         "belastbarkeit": belastbarkeit,
         "spannungsabfall": spannungsabfall,
         "abschaltung": abschaltung,
+        "kurzschlussfestigkeit": kurzschlussfestigkeit,
         "gesamt": gesamt,
         "fehler": [],
     }

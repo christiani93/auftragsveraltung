@@ -12,13 +12,53 @@
   let timer = null;
   function recalc() { clearTimeout(timer); timer = setTimeout(doCalc, 150); }
 
+  // Numerischer Vergleich statt String-Gleichheit: Server-Schlüssel sind
+  // "0.4"/"5.0", ein gesetzter Wert kann aber z.B. als "5" ankommen.
+  function nennstroemeFuerZeit(zeit) {
+    const ziel = Number(zeit);
+    const map = OPT.nennstroeme_je_zeit || {};
+    const key = Object.keys(map).find((k) => Number(k) === ziel);
+    return key ? map[key] : [];
+  }
+
   function fuelleNennstrom() {
     const zeit = form().querySelector('[name="abschaltzeit"]').value;
     const sel = form().querySelector('[name="nennstrom"]');
-    const liste = (OPT.nennstroeme_je_zeit || {})[String(Number(zeit))] || [];
+    const liste = nennstroemeFuerZeit(zeit);
     const prev = sel.value;
     sel.innerHTML = '<option value="">—</option>' + liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
     if (prev && liste.map(String).includes(String(prev))) sel.value = prev;
+  }
+
+  // Diazed/NH-Kennfarbe + Baugrösse zum gewählten Schutzorgan-Typ + Nennstrom
+  // (window.SICHERUNG_INFO, vom Server injiziert). Diazed ist nach Nennstrom
+  // farbig gekennzeichnet; NH NICHT (dort codiert die Farbe Spannung/Klasse).
+  function sicherungHinweis(typ, nennstrom) {
+    const info = window.SICHERUNG_INFO || {};
+    const n = Number(nennstrom);
+    if (!typ || nennstrom === "" || isNaN(n)) return "";
+    if (typ === "diazed") {
+      const farbe = (info.diazed_farben || {})[String(Math.round(n))];
+      const g = (info.diazed_groessen || []).find((x) => n >= x.von && n <= x.bis);
+      const teile = [];
+      if (farbe) teile.push("Farbe " + farbe);
+      if (g) teile.push("Grösse " + g.groesse + " (" + g.gewinde + ")");
+      return teile.length ? "🔧 " + teile.join(" · ") : "";
+    }
+    if (typ === "nh") {
+      const g = (info.nh_groessen || []).find((x) => n >= x.von && n <= x.bis);
+      return "🔧 " + (g ? "Grösse ca. " + g.groesse : "Grösse unbekannt") +
+        " · Farbe nach Spannung/Betriebsklasse (nicht nach Strom), gG 500 V meist weiss/neutral";
+    }
+    return "";
+  }
+
+  function zeigeSicherungHinweis() {
+    const el = document.getElementById("lt-sicherung-info");
+    if (!el) return;
+    const typ = form().querySelector('[name="typ"]').value;
+    const nennstrom = form().querySelector('[name="nennstrom"]').value;
+    el.textContent = sicherungHinweis(typ, nennstrom);
   }
 
   function toggles() {
@@ -63,7 +103,7 @@
       ziel.innerHTML = '<div class="alert alert-warning py-2">' + d.fehler.map((f) => "⚠ " + f).join("<br>") + "</div>";
       return;
     }
-    const b = d.belastbarkeit, s = d.spannungsabfall, a = d.abschaltung, e = d.eingang;
+    const b = d.belastbarkeit, s = d.spannungsabfall, a = d.abschaltung, k = d.kurzschlussfestigkeit, e = d.eingang;
 
     let gesamt;
     if (d.gesamt === true) gesamt = '<div class="alert alert-success py-2 mb-3"><strong>✔ Leitung erfüllt alle prüfbaren Bedingungen.</strong></div>';
@@ -71,7 +111,7 @@
     else gesamt = '<div class="alert alert-secondary py-2 mb-3"><strong>Teilweise bewertet</strong> — für die Abschaltbedingung fehlt der IK am Anfang (siehe unten).</div>';
 
     // 1) Belastbarkeit
-    let c1 = `<div class="col-12 col-lg-4"><div class="border rounded ${cardCls(b.bestanden)} p-2 h-100">
+    let c1 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(b.bestanden)} p-2 h-100">
       <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">① Überlastschutz</span>${badge(b.bestanden)}</div>
       <div class="mt-1">Iz = <strong>${fmt(b.iz, 1)} A</strong> ${b.In != null ? (b.iz != null && b.iz >= b.In ? "≥" : "&lt;") : ""} In ${fmt(b.In, 0)} A</div>
       <div class="text-muted small">Tabelle ${fmt(b.i_tabelle, 1)} A · f<sub>T</sub> ${fmt(b.f_temp, 2)} · f<sub>H</sub> ${fmt(b.f_haeufung, 2)} · f ${fmt(b.f_total, 3)}</div>
@@ -79,7 +119,7 @@
     </div></div>`;
 
     // 2) Spannungsabfall
-    let c2 = `<div class="col-12 col-lg-4"><div class="border rounded ${cardCls(s.bestanden)} p-2 h-100">
+    let c2 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(s.bestanden)} p-2 h-100">
       <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">② Spannungsabfall</span>${badge(s.bestanden)}</div>
       <div class="mt-1"><strong>${fmt(s.uv_prozent_massgeblich, 2)} %</strong> <span class="text-muted small">(${s.bezug})</span> / Grenze ${fmt(s.grenzwert, 1)} %</div>
       <div class="text-muted small">1-ph ${fmt(s.uv_prozent_1ph, 2)} % · 3-ph ${fmt(s.uv_prozent_3ph, 2)} % · bei ${fmt(s.betriebsstrom, 0)} A${s.betriebsstrom_angenommen ? " (= In angen.)" : ""}</div>
@@ -93,12 +133,27 @@
     } else {
       a_inner = `<div class="text-muted small mt-1">${a.hinweis || "Schutzorgan/Nennstrom wählen."}</div>`;
     }
-    let c3 = `<div class="col-12 col-lg-4"><div class="border rounded ${cardCls(a.startwert_bekannt ? a.bestanden : null)} p-2 h-100">
+    let c3 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(a.startwert_bekannt ? a.bestanden : null)} p-2 h-100">
       <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">③ Abschaltbedingung</span>${badge(a.startwert_bekannt ? a.bestanden : null)}</div>
       ${a_inner}
     </div></div>`;
 
-    ziel.innerHTML = gesamt + '<div class="row g-2">' + c1 + c2 + c3 + "</div>" +
+    // 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2)
+    let c4 = "";
+    if (k) {
+      c4 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(k.bestanden)} p-2 h-100">
+        <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">④ Kurzschlussfestigkeit Leiter</span>${badge(k.bestanden)}</div>
+        <div class="mt-1">Zulässig <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Abschaltzeit ${fmt(k.abschaltzeit, 1)} s</div>
+        <div class="text-muted small">k = ${fmt(k.k, 0)} (4.3.1 Tab. 2)${k.ik_quelle === "mindest_ik_ende" ? " · mit Mindest-Ik (Abschaltbed.) gerechnet" : ""}</div>
+      </div></div>`;
+    } else {
+      c4 = `<div class="col-12 col-lg-3"><div class="border rounded border-secondary p-2 h-100">
+        <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">④ Kurzschlussfestigkeit Leiter</span>${badge(null)}</div>
+        <div class="text-muted small mt-1">Nicht bewertbar (IK oder k-Faktor fehlt).</div>
+      </div></div>`;
+    }
+
+    ziel.innerHTML = gesamt + '<div class="row g-2">' + c1 + c2 + c3 + c4 + "</div>" +
       `<div class="text-muted small mt-2">Leitung: ${fmt(e.querschnitt, e.querschnitt < 10 ? 1 : 0)} mm² ${e.material_label} · ${fmt(e.laenge, 0)} m · ${e.verlegeart_label}</div>`;
   }
 
@@ -111,10 +166,12 @@
         i.addEventListener("input", recalc);
         i.addEventListener("change", () => {
           if (i.name === "abschaltzeit") fuelleNennstrom();
+          if (i.name === "typ" || i.name === "nennstrom") zeigeSicherungHinweis();
           toggles(); recalc();
         });
       });
       toggles();
+      zeigeSicherungHinweis();
     },
     // Formular aus einer Werte-Map (z.B. aus Query-Params) vorbelegen — z.B. aus
     // einer Messprotokoll-Zeile heraus aufgerufen. Nennstrom-Optionen hängen von
@@ -130,6 +187,7 @@
         if (el && daten[name] !== undefined && daten[name] !== null) el.value = daten[name];
       });
       toggles();
+      zeigeSicherungHinweis();
       recalc();
     },
   };

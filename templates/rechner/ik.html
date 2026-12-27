@@ -27,6 +27,7 @@
     sf_default: {{ sf_default | tojson }}
   };
   window.IK_PREFILL = {{ prefill | tojson }};
+  window.SICHERUNG_INFO = {{ sicherungstypen | tojson }};
 </script>
 <script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
 <script>

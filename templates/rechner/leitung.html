@@ -57,6 +57,9 @@
           {% for z in abschaltzeiten %}<option value="{{ z }}">{{ z }} s</option>{% endfor %}
         </select>
       </div>
+      <div class="col-12">
+        <div id="lt-sicherung-info" class="form-text"></div>
+      </div>
     </div>
 
     <div class="fw-semibold small text-muted mb-1">Belastbarkeits-Faktoren</div>
@@ -137,6 +140,7 @@
   window.VA_TAB3 = {{ tab3 | tojson }};
   window.VA_GRUPPEN = {{ va_gruppen | tojson }};
   window.LEITERTYPEN = {{ leitertypen | tojson }};
+  window.SICHERUNG_INFO = {{ sicherungstypen | tojson }};
   window.LT_PREFILL = {{ prefill | tojson }};
 </script>
 <script src="{{ url_for('static', filename='leitung_pruefung.js') }}"></script>

@@ -30,6 +30,39 @@
     });
   }
 
+  // Nennstrom-Liste für eine Abschaltzeit — numerischer Vergleich, da die
+  // Server-Schlüssel ("0.4"/"5.0") und ein per JS gesetzter Wert (z.B. 5)
+  // als String nicht exakt übereinstimmen müssen (String(5) === "5" !== "5.0").
+  function nennstroemeFuerZeit(zeit) {
+    const ziel = num(zeit);
+    const map = OPT.nennstroeme_je_zeit || {};
+    const key = Object.keys(map).find((k) => num(k) === ziel);
+    return key ? map[key] : [];
+  }
+
+  // Diazed/NH-Kennfarbe + Baugrösse zum gewählten Schutzorgan-Typ + Nennstrom
+  // (window.SICHERUNG_INFO, vom Server injiziert). Diazed ist nach Nennstrom
+  // farbig gekennzeichnet; NH NICHT (dort codiert die Farbe Spannung/Klasse).
+  function sicherungHinweis(typ, nennstrom) {
+    const info = window.SICHERUNG_INFO || {};
+    const n = num(nennstrom);
+    if (!typ || n === null) return "";
+    if (typ === "diazed") {
+      const farbe = (info.diazed_farben || {})[String(Math.round(n))];
+      const g = (info.diazed_groessen || []).find((x) => n >= x.von && n <= x.bis);
+      const teile = [];
+      if (farbe) teile.push("Farbe " + farbe);
+      if (g) teile.push("Grösse " + g.groesse + " (" + g.gewinde + ")");
+      return teile.length ? "🔧 " + teile.join(" · ") : "";
+    }
+    if (typ === "nh") {
+      const g = (info.nh_groessen || []).find((x) => n >= x.von && n <= x.bis);
+      return "🔧 " + (g ? "Grösse ca. " + g.groesse : "Grösse unbekannt") +
+        " · Farbe nach Spannung/Betriebsklasse (nicht nach Strom), gG 500 V meist weiss/neutral";
+    }
+    return "";
+  }
+
   // ---- Formular aufbauen -----------------------------------------------------
   function buildForm() {
     const qOpts = OPT.querschnitte.map((q) => `<option value="${q}">${q} mm²</option>`).join("");
@@ -86,23 +119,33 @@
             <label class="form-label small mb-0">Sicherheitsfaktor</label>
             <input type="number" step="any" name="sicherheitsfaktor" class="form-control form-control-sm" value="${OPT.sf_default}">
           </div>
+          <div class="col-12">
+            <div class="form-text ik-sicherung-info"></div>
+          </div>
         </div>
         <div class="ik-ergebnis mt-3"></div>
       </div>
     `);
 
     const nennSel = form.querySelector('[name="nennstrom"]');
-    const zeitSel = form.querySelector('[name="abschaltzeit"]');
+    const typSel = form.querySelector('[name="typ"]');
+    const abschaltzeitSel = form.querySelector('[name="abschaltzeit"]');
+    const sicherungInfoEl = form.querySelector(".ik-sicherung-info");
 
     function fuelleNennstrom(keep) {
-      const liste = (OPT.nennstroeme_je_zeit || {})[String(num(zeitSel.value))] || [];
+      const liste = nennstroemeFuerZeit(abschaltzeitSel.value);
       const prev = keep !== undefined ? keep : nennSel.value;
       nennSel.innerHTML =
         '<option value="">—</option>' +
         liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
       if (prev && liste.map(String).includes(String(prev))) nennSel.value = prev;
     }
-    zeitSel.addEventListener("change", () => { fuelleNennstrom(); recalc(); });
+    function zeigeSicherungHinweis() {
+      sicherungInfoEl.textContent = sicherungHinweis(typSel.value, nennSel.value);
+    }
+    abschaltzeitSel.addEventListener("change", () => { fuelleNennstrom(); recalc(); });
+    nennSel.addEventListener("change", zeigeSicherungHinweis);
+    typSel.addEventListener("change", zeigeSicherungHinweis);
     fuelleNennstrom();
 
     let timer = null;
@@ -135,6 +178,8 @@
 
     form._fuelleNennstrom = fuelleNennstrom;
     form._recalc = recalc;
+    form._zeigeSicherungHinweis = zeigeSicherungHinweis;
+    zeigeSicherungHinweis();
     return form;
   }
 
@@ -209,6 +254,7 @@
       if (k !== "abschaltzeit" && k !== "nennstrom") setVal(form, k, werte[k]);
     });
     if (werte.nennstrom) setVal(form, "nennstrom", werte.nennstrom);
+    form._zeigeSicherungHinweis();
     form._recalc();
   }
 

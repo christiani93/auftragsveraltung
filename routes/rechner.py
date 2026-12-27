@@ -27,6 +27,7 @@ from models.querschnitt_berechnung import (
 )
 from models.leitertypen_tabelle import leitertypen_json
 from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
+from models.sicherungstypen_tabelle import sicherungstypen_info
 from models.verlegeart_tabelle import GRUPPEN as VA_GRUPPEN
 from models.verlegeart_tabelle import gruppierte_liste, tab3_json
 
@@ -63,6 +64,7 @@ def ik_rechner():
         nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
         sf_default=SICHERHEITSFAKTOR_DEFAULT,
         prefill=prefill,
+        sicherungstypen=sicherungstypen_info(),
     )
 
 
@@ -161,6 +163,7 @@ def leitung_rechner():
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
         leitertypen=leitertypen_json(),
+        sicherungstypen=sicherungstypen_info(),
         prefill=prefill,
     )
 

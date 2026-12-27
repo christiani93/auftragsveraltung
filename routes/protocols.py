@@ -536,6 +536,13 @@ def _inject_ik_options():
     }
 
 
+@bp.context_processor
+def _inject_sicherungstypen():
+    """Diazed/NH-Kennfarben + Baugrössen für das IK-Rechner-Modal."""
+    from models.sicherungstypen_tabelle import sicherungstypen_info
+    return {"sicherungstypen": sicherungstypen_info()}
+
+
 @bp.route("/<protokoll_id>/bearbeiten", methods=["GET", "POST"])
 def edit_protocol(protokoll_id: str):
     p = messprotokolle.get(protokoll_id)
