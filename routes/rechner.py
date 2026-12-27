@@ -13,6 +13,7 @@ from models.ik_berechnung import (
     SCHUTZORGAN_TYPEN,
     SICHERHEITSFAKTOR_DEFAULT,
     berechne,
+    laenge_aus_ik,
     nennstroeme,
     parse_querschnitt,
 )
@@ -93,6 +94,25 @@ def ik_api():
         nennstrom=_f(d.get("nennstrom")),
         abschaltzeit=abschaltzeit,
         sicherheitsfaktor=sf,
+        material=d.get("material") or "cu",
+    )
+    return jsonify(ergebnis)
+
+
+@bp.route("/ik/laenge-api", methods=["POST"])
+def ik_laenge_api():
+    """Rückrechnung: Leitungslänge aus IK-Anfang, gemessenem IK-Ende, Querschnitt."""
+    d = request.get_json(silent=True) or request.form
+
+    querschnitt = _f(d.get("querschnitt"))
+    if querschnitt is None and d.get("kabel"):
+        querschnitt = parse_querschnitt(d.get("kabel"))
+
+    ergebnis = laenge_aus_ik(
+        ik_ende=_f(d.get("ik_ende")),
+        querschnitt=querschnitt or 0,
+        ik_anfang=_f(d.get("ik_anfang")),
+        rs_anfang=_f(d.get("rs_anfang")),
         material=d.get("material") or "cu",
     )
     return jsonify(ergebnis)

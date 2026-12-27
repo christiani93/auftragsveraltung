@@ -168,6 +168,67 @@ def parse_querschnitt(text) -> Optional[float]:
     return float(m.group(1))
 
 
+def laenge_aus_ik(
+    *,
+    ik_ende: Optional[float],
+    querschnitt: float,
+    ik_anfang: Optional[float] = None,
+    rs_anfang: Optional[float] = None,
+    material: str = "cu",
+) -> dict:
+    """Rückrechnung: Leitungslänge [m] aus gemessenem IK am Ende.
+
+    Invers zu :func:`berechne`:
+        Rs_anfang  = U / IK_anfang           (oder direkt Rs angegeben)
+        Rs_total   = U / IK_ende
+        R_schleife = Rs_total - Rs_anfang
+        Laenge     = R_schleife * Querschnitt / (2 * rho)
+    """
+    rho = RHO.get(str(material).lower(), RHO["cu"])
+    querschnitt = float(querschnitt or 0)
+
+    fehler = []
+    if rs_anfang is not None and rs_anfang != "":
+        rs0 = float(rs_anfang)
+    elif ik_anfang:
+        rs0 = U_NENN / float(ik_anfang)
+    else:
+        rs0 = None
+        fehler.append("Startwert fehlt (IK am Anfang oder Rs angeben).")
+
+    rs_total = U_NENN / float(ik_ende) if ik_ende else None
+    if not ik_ende:
+        fehler.append("IK am Ende (gemessen) fehlt.")
+    if querschnitt <= 0:
+        fehler.append("Querschnitt fehlt oder ist 0.")
+
+    laenge = r_schleife = None
+    if rs0 is not None and rs_total is not None and querschnitt > 0:
+        r_schleife = rs_total - rs0
+        if r_schleife <= 0:
+            fehler.append(
+                "IK am Ende ist ≥ IK am Anfang — dazwischen liegt (rechnerisch) "
+                "keine Leitung. IK-Ende/Querschnitt prüfen."
+            )
+        else:
+            laenge = r_schleife * querschnitt / (2 * rho)
+
+    return {
+        "eingang": {
+            "ik_anfang": ik_anfang,
+            "rs_anfang": rs_anfang,
+            "ik_ende": ik_ende,
+            "querschnitt": querschnitt,
+            "material": str(material).lower(),
+        },
+        "rs_anfang": rs0,
+        "rs_total": rs_total,
+        "r_schleife": r_schleife,
+        "laenge": laenge,
+        "fehler": fehler,
+    }
+
+
 def berechne(
     *,
     laenge: float,

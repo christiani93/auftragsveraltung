@@ -322,6 +322,8 @@
       nennstrom: zeilenFeld(tr, "sicherung_a"),
       betriebsstrom: zeilenFeld(tr, "betriebsstrom_a"),
       abschaltzeit: abschaltzeitAusZeile(tr),
+      // gemessenes Ik-Ende der Zeile -> Länge-Rückrechner vorbelegen
+      ik_ende_mess: zeilenFeld(tr, "ik_ende_a"),
     });
     // Kabel-Freitext -> Querschnitt-Feld vorbelegen (über die API-Antwort unnötig, aber sichtbar)
     const qs = ikForm.querySelector('[name="querschnitt"]');

@@ -124,6 +124,23 @@
           </div>
         </div>
         <div class="ik-ergebnis mt-3"></div>
+        <div class="ik-laenge-rueck border-top mt-3 pt-3">
+          <div class="fw-bold small mb-2">↩ Länge-Rückrechner
+            <span class="text-muted fw-normal">— aus gemessenem Ik-Ende (nutzt IK-Anfang + Querschnitt + Material oben)</span>
+          </div>
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-3">
+              <label class="form-label small mb-0">Ik Ende gemessen [A]</label>
+              <input type="number" step="any" name="ik_ende_mess" class="form-control form-control-sm" placeholder="z.B. 650">
+            </div>
+            <div class="col-6 col-md-3">
+              <button type="button" class="btn btn-outline-secondary btn-sm w-100 ik-laenge-btn">Länge berechnen</button>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="ik-laenge-ergebnis small text-muted"></div>
+            </div>
+          </div>
+        </div>
       </div>
     `);
 
@@ -172,8 +189,54 @@
     }
 
     form.querySelectorAll("input,select").forEach((i) => {
+      // Das Rückrechner-Feld speist NICHT die Vorwärtsberechnung.
+      if (i.name === "ik_ende_mess") return;
       i.addEventListener("input", recalc);
       i.addEventListener("change", recalc);
+    });
+
+    // ---- Länge-Rückrechner (aus gemessenem Ik-Ende) -------------------------
+    const laengeBtn = form.querySelector(".ik-laenge-btn");
+    const laengeErgEl = form.querySelector(".ik-laenge-ergebnis");
+    const ikEndeMessInput = form.querySelector('[name="ik_ende_mess"]');
+    function rueckrechnenLaenge() {
+      const daten = {
+        ik_ende: ikEndeMessInput.value,
+        ik_anfang: form.querySelector('[name="ik_anfang"]').value,
+        rs_anfang: form.querySelector('[name="rs_anfang"]').value,
+        querschnitt: form.querySelector('[name="querschnitt"]').value,
+        material: form.querySelector('[name="material"]').value,
+      };
+      fetch("/rechner/ik/laenge-api", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(daten),
+      })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.fehler && d.fehler.length) {
+            laengeErgEl.className = "ik-laenge-ergebnis small text-danger";
+            laengeErgEl.textContent = "⚠ " + d.fehler.join(" ");
+            return;
+          }
+          if (d.laenge != null) {
+            laengeErgEl.className = "ik-laenge-ergebnis small";
+            laengeErgEl.innerHTML =
+              "Länge ≈ <strong>" + fmt(d.laenge, 1) + " m</strong> " +
+              '(R Schleife ' + fmt(d.r_schleife, 3) + " Ω) " +
+              '<button type="button" class="btn btn-link btn-sm p-0 ms-1 ik-laenge-uebernehmen">→ in Länge-Feld übernehmen</button>';
+            laengeErgEl.querySelector(".ik-laenge-uebernehmen").addEventListener("click", () => {
+              const lf = form.querySelector('[name="laenge"]');
+              lf.value = Math.round(d.laenge * 10) / 10;
+              recalc();
+            });
+          }
+        })
+        .catch(() => {});
+    }
+    laengeBtn.addEventListener("click", rueckrechnenLaenge);
+    ikEndeMessInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); rueckrechnenLaenge(); }
     });
 
     form._fuelleNennstrom = fuelleNennstrom;
