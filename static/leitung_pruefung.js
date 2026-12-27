@@ -168,18 +168,26 @@
     // 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2)
     let c4 = "";
     if (k) {
-      // Prüfmethode je Geräteklasse erklären (womit t_zulässig verglichen wird)
-      let methText;
-      if (k.methode === "sicherung") {
-        methText = `am Auslöse-Grenzstrom ${fmt(k.i_pruef, 0)} A (Sicherung, Worst Case)`;
-      } else if (k.methode === "ls_momentan") {
-        methText = `momentane Auslösung bei Ik ${fmt(k.i_pruef, 0)} A`;
+      const a2s = (v) => fmt(v, 0) + " A²s";
+      // Prüfmethode je Geräteklasse + passende Haupt-/Detailzeile
+      let hauptZeile, methText;
+      if (k.methode === "sicherung_energie") {
+        // Energievergleich mit katalogisiertem Durchlasswert (strombegrenzend)
+        hauptZeile = `Leiter ${a2s(k.e_leiter)} ${k.bestanden ? "≥" : "&lt;"} Durchlass-I²t ${a2s(k.e_durchlass)}`;
+        methText = `(k·S)² gegen Ausschalt-I²t (gG, strombegrenzend) bei Ik ${fmt(k.i_pruef, 0)} A`;
+      } else if (k.methode === "sicherung_zeit") {
+        hauptZeile = `Leiter hält <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Abschaltzeit ${fmt(k.t_pruef, 2)} s`;
+        methText = `am Auslöse-Grenzstrom ${fmt(k.i_pruef, 0)} A (Abschmelzbereich, Worst Case)`;
+      } else if (k.methode === "ls_magnetisch") {
+        hauptZeile = `Leiter hält <strong>${fmt(k.t_zulaessig * 1000, 1)} ms</strong> ${k.bestanden ? "≥" : "&lt;"} Auslösezeit ${fmt(k.t_pruef * 1000, 0)} ms`;
+        methText = `magnetische Momentauslösung bei Ik ${fmt(k.i_pruef, 0)} A`;
       } else {
+        hauptZeile = `Leiter hält <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Auslösezeit ${fmt(k.t_pruef, 2)} s`;
         methText = `thermische Auslösung bei Ik ${fmt(k.i_pruef, 0)} A`;
       }
       c4 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(k.bestanden)} p-2 h-100">
         <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">④ Kurzschlussfestigkeit Leiter</span>${badge(k.bestanden)}</div>
-        <div class="mt-1">Leiter hält <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Auslösezeit ${fmt(k.t_pruef, 2)} s</div>
+        <div class="mt-1">${hauptZeile}</div>
         <div class="text-muted small">k = ${fmt(k.k, 0)} (4.3.1 Tab. 2) · ${methText}${k.ik_quelle === "mindest_ik_ende" ? " · Mindest-Ik (Abschaltbed.)" : ""}</div>
         ${k.warnung ? `<div class="text-warning small mt-1">⚠ ${k.warnung}</div>` : ""}
       </div></div>`;

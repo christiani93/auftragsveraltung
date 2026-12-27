@@ -210,9 +210,10 @@ def pruefe_leitung(
 
     # --- 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2) ----------------
     # Geräteklassen-abhängig (siehe ksf.pruefe_leiter_kurzschluss):
-    #  * Sicherung  -> Auslöse-Grenzstrom + geforderte Abschaltzeit (Worst Case)
-    #  * LS/Motor   -> Ik-Ende + momentane Auslösezeit (0,1 s), sofern Ik über
-    #                  dem magnetischen Ansprechstrom liegt.
+    #  * Sicherung  -> strombegrenzend: Katalog-Durchlass-I²t (Energievergleich);
+    #                  langsamer Abschmelzbereich: Grenzstrom + Abschaltzeit.
+    #  * LS/Motor   -> Ik-Ende + magnetische Momentauslösezeit (~5 ms), sofern Ik
+    #                  über dem magnetischen Ansprechstrom liegt.
     # Ik-Ende: gemessen/berechnet, sonst (falls IK-Anfang unbekannt) der für die
     # Abschaltbedingung minimal nötige Ik-Ende.
     ik_fuer_therm = res.get("ik_ende")
@@ -226,6 +227,7 @@ def pruefe_leitung(
         erforderlich=erforderlich,
         i_momentan=ik.momentan_ausloesestrom(typ_key, In),
         ik_ende=ik_fuer_therm, abschaltzeit=abschaltzeit,
+        nennstrom=In,
     )
     if kurzschlussfestigkeit is not None:
         kurzschlussfestigkeit["ik_quelle"] = ik_therm_quelle

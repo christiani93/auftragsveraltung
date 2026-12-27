@@ -671,8 +671,16 @@
                 return `Ik am Ende ≥ ${daten.erforderlich || "—"} A (Auslösestrom). ${daten.ik_ende ? `Berechnet: <strong>${daten.ik_ende.toFixed(0)} A</strong>` : ""}
                   ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
               } else if (bedingung === "4️⃣ Kurzschlussfestigkeit") {
-                return `Leiter hält thermische Belastung. ${daten.t_zulaessig !== undefined ? `t zulässig: ${daten.t_zulaessig?.toFixed(3)} s` : ""}
-                  ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
+                const a2s = (v) => Math.round(v).toLocaleString("de-CH") + " A²s";
+                let ksfZeile;
+                if (daten.methode === "sicherung_energie") {
+                  ksfZeile = `Leiter ${a2s(daten.e_leiter)} ${daten.bestanden ? "≥" : "&lt;"} Durchlass-I²t ${a2s(daten.e_durchlass)} <span class="text-muted">(gG, strombegrenzend)</span>`;
+                } else if (daten.methode === "ls_magnetisch") {
+                  ksfZeile = `Leiter hält <strong>${(daten.t_zulaessig * 1000).toFixed(1)} ms</strong> ${daten.bestanden ? "≥" : "&lt;"} ${(daten.t_pruef * 1000).toFixed(0)} ms <span class="text-muted">(magn. Momentauslösung, Ik ${Math.round(daten.i_pruef)} A)</span>`;
+                } else {
+                  ksfZeile = `Leiter hält <strong>${daten.t_zulaessig?.toFixed(2)} s</strong> ${daten.bestanden ? "≥" : "&lt;"} Auslösezeit ${daten.t_pruef?.toFixed(2)} s <span class="text-muted">(Ik ${Math.round(daten.i_pruef)} A)</span>`;
+                }
+                return `${ksfZeile}${daten.warnung ? `<br><span class="text-warning">⚠ ${daten.warnung}</span>` : ""}`;
               }
               return "";
             })()}
@@ -914,8 +922,16 @@
                 return `Ik am Ende ≥ ${daten.erforderlich || "—"} A. ${daten.ik_ende ? `Berechnet: <strong>${daten.ik_ende.toFixed(0)} A</strong>` : ""}
                   ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
               } else if (bedingung.includes("Kurzschlussfestigkeit")) {
-                return `Leiter hält thermische Belastung. ${daten.t_zulaessig !== undefined ? `t zulässig: ${daten.t_zulaessig?.toFixed(3)} s` : ""}
-                  ${daten.hinweis ? `<br><span class="text-muted">${daten.hinweis}</span>` : ""}`;
+                const a2s = (v) => Math.round(v).toLocaleString("de-CH") + " A²s";
+                let ksfZeile;
+                if (daten.methode === "sicherung_energie") {
+                  ksfZeile = `Leiter ${a2s(daten.e_leiter)} ${daten.bestanden ? "≥" : "&lt;"} Durchlass-I²t ${a2s(daten.e_durchlass)} <span class="text-muted">(gG, strombegrenzend)</span>`;
+                } else if (daten.methode === "ls_magnetisch") {
+                  ksfZeile = `Leiter hält <strong>${(daten.t_zulaessig * 1000).toFixed(1)} ms</strong> ${daten.bestanden ? "≥" : "&lt;"} ${(daten.t_pruef * 1000).toFixed(0)} ms <span class="text-muted">(magn. Momentauslösung, Ik ${Math.round(daten.i_pruef)} A)</span>`;
+                } else {
+                  ksfZeile = `Leiter hält <strong>${daten.t_zulaessig?.toFixed(2)} s</strong> ${daten.bestanden ? "≥" : "&lt;"} Auslösezeit ${daten.t_pruef?.toFixed(2)} s <span class="text-muted">(Ik ${Math.round(daten.i_pruef)} A)</span>`;
+                }
+                return `${ksfZeile}${daten.warnung ? `<br><span class="text-warning">⚠ ${daten.warnung}</span>` : ""}`;
               }
               return "";
             })()}

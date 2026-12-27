@@ -57,6 +57,20 @@ Stand: 2026-12-27
   USER GEFRAGT (am Ende der Session), Entscheidung noch offen.
 Details: Memory `project_paket_1_ik_modal`.
 
+## ERLEDIGT — Auslösezeiten/I²t aus Herstellerdaten (Variante 2, 2026-12-27)
+
+`kurzschlussfestigkeit.py` auf **Energievergleich I²t_durchlass ≤ (k·S)²** umgebaut:
+- **Sicherungen (NH + Diazed gG):** echte SIBA/IEC-60269-Durchlasswerte (`_GG_I2T`,
+  Ausschaltintegral 254/440 V, In 6–630 A) via `durchlass_i2t()`. Im strombegrenzenden
+  Bereich (`ik_ende ≥ √(I²t/10 ms)`) Energievergleich mit Katalogwert, darunter
+  konservative Zeitbetrachtung am Grenzstrom. gG-I²t hängt nur vom In ab → gilt für NH
+  UND Diazed (genauer als Kurven-Ablesen); Diazed-Zwischenstufen → nächsthöhere Normstufe.
+- **LS/Motorschutz:** magnetischer Bereich mit realistischen **~5 ms** (statt 0,1 s), plus
+  Grenzfall-Hinweis im Band 5–10 ms (Hersteller lässt LS-I²t nur als Kurve).
+- Frontend: Ampelkarte ④ zeigt je Methode A²s-Energievergleich bzw. ms/s-Zeit
+  (`leitung_pruefung.js` + IK-/Leitungs-Modal in `edit.html`).
+- Kernfall LS C13 @2 kA/1,5 mm²: besteht jetzt (7 ms ≥ 5 ms) statt falschem Durchfaller.
+
 ## ERLEDIGT + DEPLOYED — Paket 2+3 (2026-12-27 abends)
 
 2. **Feld „Kabeltyp / Querschnitt" = `[Kabeltyp] [n]x[QS]mm²`:** Parsing-Funktionen
