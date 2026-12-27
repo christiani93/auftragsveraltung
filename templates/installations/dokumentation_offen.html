@@ -7,6 +7,12 @@
   {% if anzahl %}<span class="badge bg-warning text-dark">{{ anzahl }} offen</span>{% if anzahl_beide %}
   <span class="badge bg-danger">{{ anzahl_beide }}× beides fehlt</span>{% endif %}{% endif %}
 </p>
+{% if anzahl_ausgenommen %}
+<p class="text-muted small mb-3">
+  {{ anzahl_ausgenommen }} provisorische Verteiler (Gifaskasten / Steckdosenverteiler) ausgeblendet –
+  diese brauchen kein eigenes Schema / keine eigene Legende.
+</p>
+{% endif %}
 
 {% if not rows %}
 <div class="alert alert-success">Alle Verteilungen haben Schema und Legende hinterlegt. 🎉</div>

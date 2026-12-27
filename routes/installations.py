@@ -196,12 +196,24 @@ def list_installations():
     return render_template("installations/list.html", rows=rows)
 
 
+# Provisorische Verteiler (Baustrom-Gifaskasten, Steckdosenverteiler) sind
+# Standard-Boxen und bekommen kein eigenes Schema / keine eigene Legende — sie
+# werden aus der Aufgabenliste ausgeblendet (Keyword-Match auf die Bezeichnung).
+DOKU_AUSGENOMMEN_KEYWORDS = ("gifaskasten", "steckdosen")
+
+
+def _braucht_dokumentation(teil: dict) -> bool:
+    bez = (teil.get("bezeichnung") or "").lower()
+    return not any(kw in bez for kw in DOKU_AUSGENOMMEN_KEYWORDS)
+
+
 @bp.route("/dokumentation-offen")
 def dokumentation_offen():
     """Aufgabenliste: Verteilungen, denen das Schema und/oder die Legende fehlt."""
     kunden_index = {k["id"]: k for k in kunden.list()}
     anlage_index = {a["id"]: a for a in anlagen.list()}
     rows = []
+    anzahl_ausgenommen = 0
     for teil in anlagenteile.list():
         if teil.get("typ") != "Verteilung":
             continue
@@ -212,6 +224,9 @@ def dokumentation_offen():
         fehlt_schema = "schema" not in kategorien
         fehlt_legende = "legende" not in kategorien
         if not (fehlt_schema or fehlt_legende):
+            continue
+        if not _braucht_dokumentation(teil):
+            anzahl_ausgenommen += 1
             continue
         rows.append({
             "kunde": kunden_index.get(anlage.get("kunde_id")),
@@ -231,6 +246,7 @@ def dokumentation_offen():
         rows=rows,
         anzahl=len(rows),
         anzahl_beide=beide,
+        anzahl_ausgenommen=anzahl_ausgenommen,
     )
 
 
