@@ -102,17 +102,35 @@
       `<div class="text-muted small mt-2">Leitung: ${fmt(e.querschnitt, e.querschnitt < 10 ? 1 : 0)} mm² ${e.material_label} · ${fmt(e.laenge, 0)} m · ${e.verlegeart_label}</div>`;
   }
 
-  window.LTRechner = { init: function () {
-    const fe = form();
-    if (!fe) return;
-    fuelleNennstrom();
-    fe.querySelectorAll("input,select").forEach((i) => {
-      i.addEventListener("input", recalc);
-      i.addEventListener("change", () => {
-        if (i.name === "abschaltzeit") fuelleNennstrom();
-        toggles(); recalc();
+  window.LTRechner = {
+    init: function () {
+      const fe = form();
+      if (!fe) return;
+      fuelleNennstrom();
+      fe.querySelectorAll("input,select").forEach((i) => {
+        i.addEventListener("input", recalc);
+        i.addEventListener("change", () => {
+          if (i.name === "abschaltzeit") fuelleNennstrom();
+          toggles(); recalc();
+        });
       });
-    });
-    toggles();
-  } };
+      toggles();
+    },
+    // Formular aus einer Werte-Map (z.B. aus Query-Params) vorbelegen — z.B. aus
+    // einer Messprotokoll-Zeile heraus aufgerufen. Nennstrom-Optionen hängen von
+    // der Abschaltzeit ab, daher erst diese setzen, dann die Liste neu füllen.
+    prefill: function (daten) {
+      const fe = form();
+      if (!fe || !daten) return;
+      const zeit = fe.querySelector('[name="abschaltzeit"]');
+      if (zeit && daten.abschaltzeit) zeit.value = daten.abschaltzeit;
+      fuelleNennstrom();
+      Object.keys(daten).forEach((name) => {
+        const el = fe.querySelector(`[name="${name}"]`);
+        if (el && daten[name] !== undefined && daten[name] !== null) el.value = daten[name];
+      });
+      toggles();
+      recalc();
+    },
+  };
 })();

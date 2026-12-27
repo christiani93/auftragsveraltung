@@ -48,12 +48,17 @@
       </div>
       <div class="col-md-6">
         <label class="form-label">Anlagenteil <span class="text-muted small">(optional — wofür gilt das Protokoll?)</span></label>
-        <select name="anlagenteil_id" class="form-select">
+        <select name="anlagenteil_id" id="anlagenteil_id" class="form-select" onchange="ikAnfangAktualisieren(this.value)">
           <option value="">— ganze Anlage / nicht zugeordnet —</option>
           {% for t in teile_der_anlage %}
           <option value="{{ t.id }}" {% if protokoll.anlagenteil_id == t.id %}selected{% endif %}>[{{ t.typ }}] {{ t.bezeichnung }}</option>
           {% endfor %}
         </select>
+        <small id="ik-anfang-info" class="text-muted">
+          IK-Anfang für „Leitung prüfen" der Zeilen: <strong id="ik-anfang-wert">{{ ik_anfang_verteilung if ik_anfang_verteilung is not none else "—" }}</strong> A
+          (gemessener/geerbter IK dieser Verteilung — in den
+          <a href="{{ url_for('installations.edit_teil', teil_id=protokoll.anlagenteil_id) if protokoll.anlagenteil_id else '#' }}" target="_blank">Anlagenteil-Stammdaten</a> pflegen).
+        </small>
       </div>
       <div class="col-md-3">
         <label class="form-label">Monteur (Default für Prüfer-Spalte)</label>
@@ -104,7 +109,10 @@
           <label class="form-check-label" for="aufbau_sync">
             <strong>Anlagenaufbau aktualisieren</strong> — fehlende Anlagenteile aus den Messpunkten anlegen
             (UV/Verteilung bzw. Endstromkreis je nach „Installation / Ort") und technische Daten ergänzen.
-            Bestehende Teile werden nur in leeren Feldern ergänzt, nie überschrieben.
+            Bestehende Teile werden nur in leeren Feldern ergänzt, nie überschrieben — AUSSER beim
+            gemessenen Ik-Ende einer Zeile, deren Installation als Verteilung/Verteilstromkreis erkannt
+            wird: dieses wird als „Gemessener Kurzschlussstrom" der Verteilung übernommen (immer aktuell
+            gehalten) und dient dort als IK-Anfang für nachgelagerte Stromkreise.
           </label>
         </div>
       </div>
@@ -157,6 +165,7 @@
             {% endfor %}
             <td class="text-nowrap">
               <button type="button" class="btn btn-sm btn-outline-primary" title="IK berechnen / prüfen" onclick="ikRechnerFuerZeile(this.closest('tr'))">⚡</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" title="Leitung prüfen (Länge/Betriebsstrom gegen NIN-Bedingungen, IK-Anfang von der Verteilung)" onclick="leitungPruefenFuerZeile(this.closest('tr'))">✅</button>
               <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button>
             </td>
           </tr>
@@ -193,6 +202,7 @@
     {% endfor %}
     <td class="text-nowrap">
       <button type="button" class="btn btn-sm btn-outline-primary" title="IK berechnen / prüfen" onclick="ikRechnerFuerZeile(this.closest('tr'))">⚡</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" title="Leitung prüfen (Länge/Betriebsstrom gegen NIN-Bedingungen, IK-Anfang von der Verteilung)" onclick="leitungPruefenFuerZeile(this.closest('tr'))">✅</button>
       <button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">×</button>
     </td>
   </tr>
@@ -230,8 +240,9 @@
       </div>
       <div class="modal-body">
         <p class="text-muted small">
-          Vorausgefüllt aus der Messpunkt-Zeile (gemessener IK als Startwert, Länge 0 =
-          direkte Prüfung des Messwerts). Länge/Querschnitt ergänzen, um weiter zu rechnen.
+          Vorausgefüllt aus der Messpunkt-Zeile (Kabel, Länge, Schutzorgan, Betriebsstrom) —
+          „IK am Anfang" kommt von der Verteilung/dem Anschlusspunkt dieses Protokolls, NICHT
+          vom gemessenen Ik-Ende der Zeile. Werte bei Bedarf anpassen.
         </p>
         <div id="ik-modal-body"></div>
       </div>
@@ -259,43 +270,97 @@
     if (el && !el.value.trim() && wert) el.value = wert;
   }
 
+  // Schutzorgan-Typ aus 'LS/NH etc.' + 'Char.' zusammensetzen (für IK-Rechner + Leitungs-Prüfer)
+  function schutzorganTypAusZeile(tr) {
+    const typRoh = (zeilenFeld(tr, "sicherungstyp") + " " + zeilenFeld(tr, "charakteristik")).trim();
+    const tl = typRoh.toLowerCase();
+    if (tl.includes("diaz")) return "diazed";
+    if (tl.includes("nh") || tl.includes("gg") || tl.includes("gl")) return "nh";
+    const m = tl.match(/\b([bcd])\b/);
+    if (m) return "ls" + m[1];
+    if (tl.includes("ls")) return "lsc";
+    return "";
+  }
+
+  // Querschnitt aus dem Kabel-Freitext ziehen (z.B. '3x1.5mm²' -> '1.5')
+  function querschnittAusZeile(tr) {
+    const kabel = (zeilenFeld(tr, "kabel") || "").replace(",", ".");
+    const mm = kabel.match(/(\d+(?:\.\d+)?)\s*mm/i);
+    if (mm) return mm[1];
+    const ax = kabel.match(/\d+(?:\.\d+)?\s*[x×]\s*(\d+(?:\.\d+)?)/i);
+    return ax ? ax[1] : "";
+  }
+
   function ikRechnerFuerZeile(tr) {
     ikAktuelleZeile = tr;
     const body = document.getElementById("ik-modal-body");
     body.innerHTML = "";
     ikForm = IKRechner.mount(body);
 
-    // Schutzorgan-Typ aus 'LS/NH etc.' + 'Char.' zusammensetzen
-    const typRoh = (zeilenFeld(tr, "sicherungstyp") + " " + zeilenFeld(tr, "charakteristik")).trim();
-    let typ = "";
-    const tl = typRoh.toLowerCase();
-    if (tl.includes("diaz")) typ = "diazed";
-    else if (tl.includes("nh") || tl.includes("gg") || tl.includes("gl")) typ = "nh";
-    else {
-      const m = tl.match(/\b([bcd])\b/);
-      if (m) typ = "ls" + m[1];
-      else if (tl.includes("ls")) typ = "lsc";
-    }
-
     IKRechner.prefill(ikForm, {
-      ik_anfang: zeilenFeld(tr, "ik_ende_a"),
-      laenge: 0,
+      // IK am Anfang = Wert der Verteilung/des Anschlusspunkts dieses Protokolls
+      // (gemessen oder vererbt) — NICHT das gemessene Ik-Ende dieser Zeile.
+      ik_anfang: window.IK_ANFANG_VERTEILUNG,
+      laenge: zeilenFeld(tr, "laenge_m"),
       querschnitt: "",                       // aus Kabel-Freitext zieht die API selbst
       kabel: zeilenFeld(tr, "kabel"),
-      typ: typ,
+      typ: schutzorganTypAusZeile(tr),
       nennstrom: zeilenFeld(tr, "sicherung_a"),
+      betriebsstrom: zeilenFeld(tr, "betriebsstrom_a"),
     });
     // Kabel-Freitext -> Querschnitt-Feld vorbelegen (über die API-Antwort unnötig, aber sichtbar)
     const qs = ikForm.querySelector('[name="querschnitt"]');
     if (qs && !qs.value) {
-      const mm = (zeilenFeld(tr, "kabel") || "").replace(",", ".").match(/(\d+(?:\.\d+)?)\s*mm/i);
-      const ax = (zeilenFeld(tr, "kabel") || "").replace(",", ".").match(/\d+(?:\.\d+)?\s*[x×]\s*(\d+(?:\.\d+)?)/i);
-      if (mm) qs.value = mm[1]; else if (ax) qs.value = ax[1];
-      ikForm._recalc();
+      const wert = querschnittAusZeile(tr);
+      if (wert) { qs.value = wert; ikForm._recalc(); }
     }
 
     if (!ikModalObj) ikModalObj = new bootstrap.Modal(document.getElementById("ikModal"));
     ikModalObj.show();
+  }
+
+  // "Leitung prüfen" (Rückrechner) in neuem Tab öffnen, vorbelegt aus der Zeile
+  // (Länge + Betriebsstrom der Zeile) UND dem IK-Anfang DER VERTEILUNG, auf der
+  // dieses Protokoll erfasst wird (NICHT dem Ik-Ende der Zeile selbst) — so lässt
+  // sich prüfen/ausdrucken, ob eine konkrete Leitung ausserhalb der Norm-Tabellen
+  // (z.B. grössere Länge/Laststrom) noch zulässig ist.
+  const LEITUNG_RECHNER_URL = "{{ url_for('rechner.leitung_rechner') }}";
+
+  function leitungPruefenFuerZeile(tr) {
+    const params = new URLSearchParams();
+    const setzen = (name, wert) => { if (wert) params.set(name, wert); };
+    setzen("querschnitt", querschnittAusZeile(tr));
+    setzen("laenge", zeilenFeld(tr, "laenge_m"));
+    setzen("typ", schutzorganTypAusZeile(tr));
+    setzen("nennstrom", zeilenFeld(tr, "sicherung_a"));
+    setzen("betriebsstrom", zeilenFeld(tr, "betriebsstrom_a"));
+    if (window.IK_ANFANG_VERTEILUNG != null) params.set("ik_anfang", window.IK_ANFANG_VERTEILUNG);
+    window.open(LEITUNG_RECHNER_URL + "?" + params.toString(), "_blank");
+  }
+
+  // IK-Anfang-Anzeige (für "Leitung prüfen") live nachladen, wenn die Verteilung
+  // des Protokolls gewechselt wird.
+  window.IK_ANFANG_VERTEILUNG = {{ ik_anfang_verteilung | tojson }};
+  const IK_ANFANG_URL_TMPL = "{{ url_for('protocols.ik_anfang_der_verteilung', teil_id='TEIL_ID') }}";
+  const TEIL_EDIT_URL_TMPL = "{{ url_for('installations.edit_teil', teil_id='TEIL_ID') }}";
+
+  function ikAnfangAktualisieren(teilId) {
+    const wertEl = document.getElementById("ik-anfang-wert");
+    const linkEl = document.querySelector("#ik-anfang-info a");
+    if (!teilId) {
+      window.IK_ANFANG_VERTEILUNG = null;
+      if (wertEl) wertEl.textContent = "—";
+      if (linkEl) linkEl.removeAttribute("href");
+      return;
+    }
+    if (linkEl) linkEl.href = TEIL_EDIT_URL_TMPL.replace("TEIL_ID", teilId);
+    fetch(IK_ANFANG_URL_TMPL.replace("TEIL_ID", teilId))
+      .then((r) => r.json())
+      .then((d) => {
+        window.IK_ANFANG_VERTEILUNG = d.ik_anfang;
+        if (wertEl) wertEl.textContent = d.ik_anfang != null ? d.ik_anfang : "—";
+      })
+      .catch(() => {});
   }
 
   document.getElementById("ik-uebernehmen").addEventListener("click", function () {

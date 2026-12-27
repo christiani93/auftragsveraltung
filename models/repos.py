@@ -264,11 +264,14 @@ REVISION_STATUS_LABEL = {
 MESSPUNKT_FELDER = [
     {"name": "datum",          "label": "Datum",                  "input": "text", "gruppe": "Datum",        "placeholder": "tt.mm.jjjj", "width": "100"},
     {"name": "installation",   "label": "Installation / Ort",     "input": "text", "gruppe": "Installation", "placeholder": "z.B. Bel. Komp. Raum", "width": "200"},
+    {"name": "ist_verteilung", "label": "Verteilung?",            "input": "verteilung", "gruppe": "Installation", "width": "90"},
     {"name": "kabel",          "label": "Kabeltyp / Querschnitt", "input": "text", "gruppe": "Kabel",        "placeholder": "z.B. 3x1.5mm²", "width": "130"},
+    {"name": "laenge_m",       "label": "Länge [m]",              "input": "text", "gruppe": "Kabel",        "placeholder": "z.B. 20", "width": "80"},
     {"name": "sicherungsnr",   "label": "Sicherungsnr.",          "input": "text", "gruppe": "Sicherung",    "placeholder": "z.B. F11", "width": "90"},
     {"name": "sicherungstyp",  "label": "LS / NH etc.",           "input": "text", "gruppe": "Schutzorgan",  "placeholder": "z.B. FI-LS", "width": "100"},
     {"name": "charakteristik", "label": "Char. [B/C/D]",          "input": "text", "gruppe": "Schutzorgan",  "placeholder": "z.B. C", "width": "70"},
     {"name": "sicherung_a",    "label": "Nennstrom [A]",          "input": "text", "gruppe": "Schutzorgan",  "placeholder": "z.B. 16", "width": "90"},
+    {"name": "betriebsstrom_a","label": "Betriebsstrom [A]",      "input": "text", "gruppe": "Schutzorgan",  "placeholder": "z.B. 10", "width": "100"},
     {"name": "fi_typ_ma",      "label": "FI Typ / I∆n [mA]",      "input": "text", "gruppe": "Schutzorgan",  "placeholder": "z.B. 30mA", "width": "100"},
     {"name": "sichtkontrolle", "label": "Sichtkontrolle",         "input": "io",   "gruppe": "Obligatorisch", "width": "90"},
     {"name": "schutzleiter",   "label": "Schutzleiter OK?",       "input": "io",   "gruppe": "Obligatorisch", "width": "90"},
@@ -282,10 +285,13 @@ MESSPUNKT_FELDER = [
 
 IO_OPTIONEN = ["", "i.O.", "n.i.O."]
 DREHFELD_OPTIONEN = ["", "Links", "Rechts"]
+# "" = nicht festgelegt -> Heuristik anhand 'Installation / Ort' entscheidet
+# (siehe routes.protocols._typ_aus_installation) beim Anlegen neuer Anlagenteile.
+VERTEILUNG_OPTIONEN = ["", "Ja", "Nein"]
 
 # Auswahl-Optionen je Eingabe-Typ eines Messpunkt-Feldes (input == ...).
 # Felder ohne Eintrag hier sind Freitext.
-SELECT_OPTIONEN = {"io": IO_OPTIONEN, "drehfeld": DREHFELD_OPTIONEN}
+SELECT_OPTIONEN = {"io": IO_OPTIONEN, "drehfeld": DREHFELD_OPTIONEN, "verteilung": VERTEILUNG_OPTIONEN}
 
 
 # ----- Hilfsfunktionen --------------------------------------------------------
@@ -1554,6 +1560,32 @@ def baue_aufbau_baum(anlage_id: str) -> List[Dict[str, Any]]:
         _ikmax(root, None)
 
     return roots
+
+
+def ik_anfang_fuer_teil(anlagenteil_id: Optional[str]) -> Optional[float]:
+    """Kurzschlussstrom am Speisepunkt eines Anlagenteils (z.B. der Verteilung,
+    auf der ein Messprotokoll erfasst wird) — für die Abschaltbedingung der
+    Leitungs-Prüfung der davon abgehenden Stromkreise. Eigener `gemessen_ik_a`,
+    sonst vom nächsten Vorfahren mit eigenem Wert geerbt (siehe `baue_aufbau_baum`).
+    """
+    if not anlagenteil_id:
+        return None
+    teil = anlagenteile.get(anlagenteil_id)
+    if not teil:
+        return None
+
+    def _suche(knoten: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        for k in knoten:
+            if k["teil"]["id"] == anlagenteil_id:
+                return k
+            treffer = _suche(k["children"])
+            if treffer:
+                return treffer
+        return None
+
+    roots = baue_aufbau_baum(teil["anlage_id"])
+    knoten = _suche(roots)
+    return knoten["effektiver_ikmax_a"] if knoten else None
 
 
 def moegliche_eltern(anlage_id: str, ausgenommen_teil_id: Optional[str] = None) -> List[Dict[str, Any]]:

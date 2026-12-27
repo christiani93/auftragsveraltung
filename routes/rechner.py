@@ -126,8 +126,16 @@ def querschnitt_api():
     return jsonify(ergebnis)
 
 
+_LEITUNG_PREFILL_FELDER = (
+    "querschnitt", "laenge", "material", "leiter", "typ", "nennstrom",
+    "abschaltzeit", "verlegeart", "isolierung", "umgebungstemp", "anzahl_kreise",
+    "ik_anfang", "rs_anfang", "betriebsstrom", "uv_grenzwert", "sicherheitsfaktor",
+)
+
+
 @bp.route("/leitung")
 def leitung_rechner():
+    prefill = {k: request.args.get(k) for k in _LEITUNG_PREFILL_FELDER if request.args.get(k)}
     return render_template(
         "rechner/leitung.html",
         verlegeart_optionen=[(k, VERLEGEART_LABEL[k]) for k in VERLEGEART_OPTIONEN],
@@ -142,6 +150,7 @@ def leitung_rechner():
         uv_grenzwert_default=UV_GRENZWERT_DEFAULT,
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
+        prefill=prefill,
     )
 
 

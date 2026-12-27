@@ -131,11 +131,13 @@
   };
   window.VA_TAB3 = {{ tab3 | tojson }};
   window.VA_GRUPPEN = {{ va_gruppen | tojson }};
+  window.LT_PREFILL = {{ prefill | tojson }};
 </script>
 <script src="{{ url_for('static', filename='leitung_pruefung.js') }}"></script>
 <script src="{{ url_for('static', filename='verlegeart_hilfe.js') }}"></script>
 <script>
   LTRechner.init();
+  LTRechner.prefill(window.LT_PREFILL);
   VAHilfe.attach({
     container: document.getElementById("lt-va-hilfe"),
     verlegeartSelect: document.querySelector('#lt-form [name="verlegeart"]')

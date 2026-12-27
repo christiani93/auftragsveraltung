@@ -136,17 +136,20 @@
         {% for f in messpunkt_felder %}
         <col style="width: {{ f.width }}px;">
         {% endfor %}
+        <col class="no-print">
       </colgroup>
       <thead class="table-light">
         <tr>
           {% for g in messpunkt_gruppen %}
           <th colspan="{{ g.span }}" class="text-center border-start">{{ g.name }}</th>
           {% endfor %}
+          <th class="no-print"></th>
         </tr>
         <tr>
           {% for f in messpunkt_felder %}
           <th class="small">{{ f.label }}</th>
           {% endfor %}
+          <th class="no-print"></th>
         </tr>
       </thead>
       <tbody>
@@ -155,6 +158,10 @@
           {% for f in messpunkt_felder %}
           <td>{{ m.get(f.name, '') or '—' }}</td>
           {% endfor %}
+          <td class="no-print text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ leitung_pruefen_url(m) }}" target="_blank"
+               title="Leitung prüfen (Länge/Betriebsstrom gegen NIN-Bedingungen, IK-Anfang von der Verteilung)">✅</a>
+          </td>
         </tr>
         {% endfor %}
       </tbody>

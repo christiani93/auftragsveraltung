@@ -2,18 +2,22 @@
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import urlencode
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 
 from flask_login import current_user
 
+from models.ik_berechnung import normalisiere_typ, parse_querschnitt
 from models.repos import (
+    ANLAGENTEIL_TYP_VERTEILER,
     MESSPUNKT_FELDER,
     SELECT_OPTIONEN,
     anlagen,
     anlagenteile,
     anlagenteile_fuer_anlage,
     anlagenteile_mit_anhang,
+    ik_anfang_fuer_teil,
     messpunkte_gruppiert_fuer_kunde,
     auftraege,
     kunden,
@@ -129,9 +133,18 @@ def _aufbau_aus_messpunkten(anlage_id: str, messungen: list[dict], parent_id: st
     - Bestehende Anlagenteile werden zuerst über die Sicherungsnummer (im
       Kontext der Verteilung) gematcht, sonst über den Namen — und nur in
       LEEREN technischen Feldern ergänzt, nie überschrieben.
-    - Fehlende Anlagenteile werden angelegt; Typ aus 'Installation / Ort'
-      (UV/Verteilung vs. Endstromkreis). Neue Teile hängen unter parent_id.
-      Die Stromstärke (Schutzorgan-Nennstrom) wird als stromstaerke_a übernommen.
+    - Fehlende Anlagenteile werden angelegt; Typ standardmässig aus 'Installation /
+      Ort' erraten (UV/Verteilung vs. Endstromkreis), kann aber pro Zeile über die
+      Spalte „Verteilung?" (Ja/Nein) explizit festgelegt werden — überstimmt dann
+      die Heuristik (auch bei bereits bestehenden Anlagenteilen, deren Typ dadurch
+      korrigiert wird). Neue Teile hängen unter parent_id. Die Stromstärke
+      (Schutzorgan-Nennstrom) wird als stromstaerke_a übernommen.
+    - Ist der (bestehende oder neu angelegte) Anlagenteil eine Verteilung/ein
+      Verteilstromkreis, wird zusätzlich das gemessene Ik-Ende der Zeile als
+      `gemessen_ik_a` übernommen — IMMER aktualisiert (nicht nur wenn leer),
+      da es sich um einen Messwert handelt, nicht um eine feste Installations-
+      eigenschaft. Dieser Wert ist später der IK-Anfang für alle Stromkreise,
+      die auf dieser Verteilung erfasst werden (siehe `ik_anfang_fuer_teil`).
     Liefert (angelegt, aktualisiert). Idempotent.
     """
     by_sicherung, by_name = _teil_indizes(anlage_id)
@@ -149,17 +162,34 @@ def _aufbau_aus_messpunkten(anlage_id: str, messungen: list[dict], parent_id: st
             # Schutzorgan-Nennstrom als Stromstärke des Teils übernehmen
             "stromstaerke_a": (m.get("sicherung_a") or "").strip(),
         }
+        ik_ende = (m.get("ik_ende_a") or "").strip()
+        verteilung_flag = (m.get("ist_verteilung") or "").strip().lower()
         bestehend = _finde_teil_fuer_messpunkt(m, parent_id, by_sicherung, by_name)
         if bestehend:
             updates = {k: v for k, v in tech.items() if v and not str(bestehend.get(k) or "").strip()}
+            ist_verteiler = bestehend.get("typ") in ANLAGENTEIL_TYP_VERTEILER
+            if verteilung_flag == "ja" and not ist_verteiler:
+                updates["typ"] = "Verteilung"
+                ist_verteiler = True
+            elif verteilung_flag == "nein" and ist_verteiler:
+                updates["typ"] = "Endstromkreis mit Steckdosen"
+                ist_verteiler = False
+            if ik_ende and ist_verteiler:
+                updates["gemessen_ik_a"] = ik_ende
             if updates:
                 anlagenteile.update(bestehend["id"], updates)
                 aktualisiert += 1
         else:
+            if verteilung_flag == "ja":
+                typ = "Verteilung"
+            elif verteilung_flag == "nein":
+                typ = "Endstromkreis mit Steckdosen"
+            else:
+                typ = _typ_aus_installation(name)
             neu = {
                 "anlage_id": anlage_id,
                 "parent_id": parent_id or None,
-                "typ": _typ_aus_installation(name),
+                "typ": typ,
                 "bezeichnung": name,
                 "beschreibung": "",
                 "spannung": None,
@@ -170,6 +200,8 @@ def _aufbau_aus_messpunkten(anlage_id: str, messungen: list[dict], parent_id: st
                 "letzte_kontrolle": m.get("datum") or "",
                 **tech,
             }
+            if ik_ende and typ in ANLAGENTEIL_TYP_VERTEILER:
+                neu["gemessen_ik_a"] = ik_ende
             created = anlagenteile.create(neu)
             snr = (created.get("sicherungsnr") or "").strip().lower()
             if snr:
@@ -331,6 +363,7 @@ def new_protocol():
                 alle_messgeraete=messgeraete_fuer_user(current_user.username, current_user.is_admin),
                 teile_der_anlage=anlagenteile_fuer_anlage(anlage_id) if anlage else [],
                 alle_monteure=list_monteure(), messpunkt_felder=MESSPUNKT_FELDER, select_optionen=SELECT_OPTIONEN, neu=True,
+                ik_anfang_verteilung=ik_anfang_fuer_teil(data["anlagenteil_id"]),
             )
         record = messprotokolle.create(data)
         _markiere_kontrollpflichtig(data)
@@ -384,7 +417,38 @@ def new_protocol():
         alle_messgeraete=messgeraete_fuer_user(current_user.username, current_user.is_admin),
         teile_der_anlage=anlagenteile_fuer_anlage(anlage_id) if anlage else [],
         alle_monteure=list_monteure(), messpunkt_felder=MESSPUNKT_FELDER, select_optionen=SELECT_OPTIONEN, neu=True,
+        ik_anfang_verteilung=ik_anfang_fuer_teil(anlagenteil_id),
     )
+
+
+@bp.route("/teil/<teil_id>/ik-anfang")
+def ik_anfang_der_verteilung(teil_id: str):
+    """IK am Speisepunkt eines Anlagenteils (eigen oder vom Vorfahren geerbt) —
+    für die Live-Aktualisierung im Messprotokoll-Formular, wenn die Verteilung
+    im Dropdown gewechselt wird."""
+    return {"ik_anfang": ik_anfang_fuer_teil(teil_id)}
+
+
+def _leitung_pruefen_url(m: dict, ik_anfang_verteilung) -> str:
+    """Link zum Leitungs-Prüfer, vorbelegt aus einer gespeicherten Messpunkt-
+    Zeile — Länge/Betriebsstrom der Zeile, IK-Anfang aber von der Verteilung
+    (nicht vom Ik-Ende der Zeile selbst)."""
+    params: dict = {}
+    querschnitt = parse_querschnitt(m.get("kabel") or "")
+    if querschnitt:
+        params["querschnitt"] = querschnitt
+    if m.get("laenge_m"):
+        params["laenge"] = m["laenge_m"]
+    typ = normalisiere_typ(f"{m.get('sicherungstyp', '')} {m.get('charakteristik', '')}")
+    if typ:
+        params["typ"] = typ
+    if m.get("sicherung_a"):
+        params["nennstrom"] = m["sicherung_a"]
+    if m.get("betriebsstrom_a"):
+        params["betriebsstrom"] = m["betriebsstrom_a"]
+    if ik_anfang_verteilung is not None:
+        params["ik_anfang"] = ik_anfang_verteilung
+    return url_for("rechner.leitung_rechner") + "?" + urlencode(params)
 
 
 @bp.route("/<protokoll_id>")
@@ -400,12 +464,15 @@ def detail(protokoll_id: str):
     auftrag = auftraege.get(p.get("auftrag_id")) if p.get("auftrag_id") else None
     anlagenteil = anlagenteile.get(p.get("anlagenteil_id")) if p.get("anlagenteil_id") else None
     dokumentierte_teile = anlagenteile_mit_anhang(anlage["id"]) if anlage else []
+    ik_anfang_verteilung = ik_anfang_fuer_teil(p.get("anlagenteil_id"))
     return render_template(
         "protocols/detail.html",
         protokoll=p, anlage=anlage, kunde=kunde, geraete=geraete, auftrag=auftrag,
         anlagenteil=anlagenteil,
         messpunkt_felder=MESSPUNKT_FELDER,
         dokumentierte_teile=dokumentierte_teile,
+        ik_anfang_verteilung=ik_anfang_verteilung,
+        leitung_pruefen_url=lambda m: _leitung_pruefen_url(m, ik_anfang_verteilung),
     )
 
 
@@ -506,6 +573,7 @@ def edit_protocol(protokoll_id: str):
         alle_messgeraete=messgeraete_fuer_user(current_user.username, current_user.is_admin),
         teile_der_anlage=anlagenteile_fuer_anlage(anlage["id"]) if anlage else [],
         alle_monteure=list_monteure(), messpunkt_felder=MESSPUNKT_FELDER, select_optionen=SELECT_OPTIONEN, neu=False,
+        ik_anfang_verteilung=ik_anfang_fuer_teil(p.get("anlagenteil_id")),
     )
 
 
