@@ -293,7 +293,7 @@ MESSPUNKT_FELDER = [
 
 # Für Messpunkte-Übersicht (Kundenansicht): nur die wichtigsten Spalten für Druck/PDF.
 # Spezialisierte Felder (Länge, R Iso, Ik Ende, Drehfeld, Prüfer, Bemerkung, Kontrolle,
-# Verteilung?, Betriebsstrom) werden ausgeblendet.
+# Verteilung?, Betriebsstrom, Verlegeart, Isolierung, Material) werden ausgeblendet.
 MESSPUNKT_FELDER_UEBERSICHT = [
     f for f in MESSPUNKT_FELDER
     if f["name"] not in (
@@ -306,6 +306,9 @@ MESSPUNKT_FELDER_UEBERSICHT = [
         "pruefer",           # nicht relevant für Übersicht
         "bemerkung",         # nicht relevant für Übersicht
         "kontrolliert",      # interne Markierung
+        "verlegeart",        # interne Prüfungs-Angabe
+        "isolierung",        # interne Prüfungs-Angabe
+        "material",          # interne Prüfungs-Angabe
         "kontrolliert_am",   # interne Markierung
     )
 ]
