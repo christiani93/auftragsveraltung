@@ -109,6 +109,10 @@
       </div>
     </details>
   </form>
+  <details class="mt-2">
+    <summary class="small text-primary" style="cursor:pointer">🧭 Verlegeart aus Installationssituation bestimmen (Tab. 3)</summary>
+    <div id="lt-va-hilfe" class="mt-2" style="max-width:640px"></div>
+  </details>
   <div id="lt-ergebnis" class="mt-3"></div>
 </div>
 
@@ -125,7 +129,16 @@
     verlegeart_nur_3l: {{ verlegeart_nur_3l | tojson }},
     nennstroeme_je_zeit: {{ nennstroeme_je_zeit | tojson }}
   };
+  window.VA_TAB3 = {{ tab3 | tojson }};
+  window.VA_GRUPPEN = {{ va_gruppen | tojson }};
 </script>
 <script src="{{ url_for('static', filename='leitung_pruefung.js') }}"></script>
-<script>LTRechner.init();</script>
+<script src="{{ url_for('static', filename='verlegeart_hilfe.js') }}"></script>
+<script>
+  LTRechner.init();
+  VAHilfe.attach({
+    container: document.getElementById("lt-va-hilfe"),
+    verlegeartSelect: document.querySelector('#lt-form [name="verlegeart"]')
+  });
+</script>
 {% endblock %}

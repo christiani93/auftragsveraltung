@@ -26,6 +26,8 @@ from models.querschnitt_berechnung import (
     bestimme_querschnitt,
 )
 from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
+from models.verlegeart_tabelle import GRUPPEN as VA_GRUPPEN
+from models.verlegeart_tabelle import gruppierte_liste, tab3_json
 
 bp = Blueprint("rechner", __name__)
 
@@ -94,6 +96,18 @@ def querschnitt_rechner():
         isolierungen=ISOLIERUNGEN,
         materialien=MATERIALIEN,
         nennstroeme_standard=NENNSTROEME_STANDARD,
+        tab3=tab3_json(),
+        va_gruppen=VA_GRUPPEN,
+    )
+
+
+@bp.route("/verlegeart")
+def verlegeart_rechner():
+    return render_template(
+        "rechner/verlegeart.html",
+        gruppen=gruppierte_liste(),
+        verlegeart_labels=VERLEGEART_LABEL,
+        tab3=tab3_json(),
     )
 
 
@@ -126,6 +140,8 @@ def leitung_rechner():
         querschnitte=QUERSCHNITTE,
         sf_default=SICHERHEITSFAKTOR_DEFAULT,
         uv_grenzwert_default=UV_GRENZWERT_DEFAULT,
+        tab3=tab3_json(),
+        va_gruppen=VA_GRUPPEN,
     )
 
 
