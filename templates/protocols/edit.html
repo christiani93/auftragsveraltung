@@ -304,6 +304,9 @@
 <script src="{{ url_for('static', filename='leitertyp_hilfe.js') }}"></script>
 <script>
   let ikModalObj = null, ikForm = null, ikAktuelleZeile = null;
+  // Gewähltes Kabel-Kurzzeichen im IK-Modal (aus dem 🏷️ Bauartkurzzeichen-Assistenten),
+  // wird beim "Werte übernehmen" vor das Kabel-Format gestellt (z.B. "GKN 5x6mm²").
+  let ikKabeltypKurz = "";
 
   function zeilenFeld(tr, name) {
     const el = tr.querySelector(`[name="messpunkt_${name}"]`);
@@ -382,6 +385,9 @@
 
   function ikRechnerFuerZeile(tr) {
     ikAktuelleZeile = tr;
+    // Vorhandenes Kabel-Kurzzeichen (Typ-Präfix vor dem "n x QS") merken, damit
+    // "Werte übernehmen" es behält, falls der Leitungstyp im Modal nicht neu gewählt wird.
+    ikKabeltypKurz = ((zeilenFeld(tr, "kabel") || "").replace(/\d+\s*[x×].*$/i, "").replace(/\d.*$/, "")).trim();
     const body = document.getElementById("ik-modal-body");
     body.innerHTML = "";
     ikForm = IKRechner.mount(body);
@@ -822,6 +828,13 @@
       LeitertypHilfe.attach({
         container: document.getElementById("ik-leitertyp-hilfe"),
         isolierungSelect: container.querySelector('[name="ik-leitung_isolierung"]'),
+        // Gewähltes Kurzzeichen merken, damit "Werte übernehmen" es vor das
+        // Kabel-Format stellt. Tab. 5 liefert 'kurz'; Tab. 6 aus sev/cenelec ableiten.
+        onPick: (t) => {
+          ikKabeltypKurz = t
+            ? (t.kurz || (t.sev || t.cenelec || "").split("/")[0].split("·")[0].trim())
+            : "";
+        },
       });
     }
   }
@@ -935,12 +948,13 @@
     const tr = ikAktuelleZeile;
     const qs = g("querschnitt");
 
-    // Kabel-Format: [Adern gesamt]x[QS]mm² (z.B. 5x2.5mm²). Das IK-Modal hat kein
-    // eigenes "Adern gesamt"-Feld -> aus belasteten Leitern ableiten
-    // (2 belastet/230V -> 3 Adern L+N+PE, 3 belastet/400V -> 5 Adern 3L+N+PE).
+    // Kabel-Format: [Typ] [Adern gesamt]x[QS]mm² (z.B. "GKN 5x6mm²"). Typ-Kurzzeichen
+    // kommt aus dem 🏷️ Bauartkurzzeichen-Assistenten (ikKabeltypKurz). Adern gesamt aus
+    // belasteten Leitern abgeleitet (2 belastet/230V -> 3 Adern, 3 belastet/400V -> 5 Adern).
     const adernGesamt = gL("leiter") === "2" ? "3" : "5";
-    if (qs && !zeilenFeld(tr, "kabel")) {
-      zeilenFeldSetzenWennLeer(tr, "kabel", adernGesamt + "x" + qs + "mm²");
+    const kabelPraefix = ikKabeltypKurz ? ikKabeltypKurz + " " : "";
+    if (qs) {
+      zeilenFeldSetzen(tr, "kabel", kabelPraefix + adernGesamt + "x" + qs + "mm²");
     }
 
     const typSel = ikForm.querySelector('[name="typ"]');

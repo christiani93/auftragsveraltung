@@ -43,6 +43,9 @@
   function attach(opts) {
     const container = opts.container;
     const isolierungSelect = opts.isolierungSelect;
+    // Optionaler Callback: erhält den gewählten Tab-5/6-Eintrag (bzw. null beim
+    // Zurücksetzen) — z.B. um das Kurzzeichen ins Kabel-Feld zu übernehmen.
+    const onPick = opts.onPick || function () {};
     if (!container) return;
 
     const sel = typSelect();
@@ -53,8 +56,9 @@
 
     sel.addEventListener("change", () => {
       info.innerHTML = "";
-      if (sel.value === "") return;
+      if (sel.value === "") { onPick(null); return; }
       const t = ALLE[Number(sel.value)];
+      onPick(t);
       const kennzeichen = [t.sev, t.cenelec].filter(Boolean).join(" · Cenelec ");
       let html = `<div><strong>Bauartkurzzeichen:</strong> ${kennzeichen || "–"}</div>`;
       html += `<div><strong>Nennspannung U₀/U:</strong> ${t.u || "–"} V · <strong>Max. Temp. im Betrieb:</strong> ${t.max_temp_betrieb} °C</div>`;
