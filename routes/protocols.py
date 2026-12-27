@@ -483,6 +483,7 @@ def detail(protokoll_id: str):
         dokumentierte_teile=dokumentierte_teile,
         ik_anfang_verteilung=ik_anfang_verteilung,
         leitung_pruefen_url=lambda m: _leitung_pruefen_url(m, ik_anfang_verteilung),
+        today=date.today().isoformat(),
     )
 
 
