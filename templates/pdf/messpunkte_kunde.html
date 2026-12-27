@@ -20,7 +20,9 @@
     <thead>
       <tr>
         {% for f in messpunkt_felder %}
+        {% if f.name not in ('kontrolliert', 'kontrolliert_am') %}
         <th style="font-size: 8pt;">{{ f.label }}</th>
+        {% endif %}
         {% endfor %}
       </tr>
     </thead>
@@ -28,7 +30,9 @@
       {% for m in g.messungen %}
       <tr>
         {% for f in messpunkt_felder %}
+        {% if f.name not in ('kontrolliert', 'kontrolliert_am') %}
         <td style="font-size: 8.5pt;">{{ m.get(f.name, '') or '' }}</td>
+        {% endif %}
         {% endfor %}
       </tr>
       {% endfor %}
