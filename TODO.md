@@ -24,13 +24,23 @@ Stand: 2026-12-27
    aus der Zeile. UV=4%, bessere Leiter-Labels. `ikLeitungBerechnen()` + `ikLeitungRendererAmpelkarten()`.
    Beim Modal-Öffnen wird erste Berechnung gestartet.
 
-## IN ARBEIT — Paket 1 Rest (User-Wünsche 2026-12-27, NOCH OFFEN)
+## ERLEDIGT + DEPLOYED — Paket 1 Rest: Kabeltyp + Gesamtadern + IK-Modal-Merge (2026-12-27 spät)
 
-1. **Kabel-Feld: Kabeltyp mit ins Format** — nicht nur `3x2.5mm²`, sondern z.B. `NYM 3x2.5mm²`
-   (Kabeltyp aus NIN Tab. 5/6 auswählen und Kabel-Feld automatisch füllen).
-2. **Kabel-Autofill: Gesamtleiterzahl statt belastete Zahl** — belastete Leiter ≠ Adern gesamt!
-   2 belastet (230V) = 3-4 Adern, 3 belastet (400V) = 5 bzw. 4 (ohne N) Adern. Belastbarkeit/
-   Spannungsabfall rechnen mit belasteter Zahl (korrekt), aber Kabel-Label braucht Gesamtzahl.
+1. ✅ **Kabeltyp mit ins Kabel-Format** (Commit `b85c2f9`) — Kabeltyp-Dropdown im
+   Leitungs-Modal (✅) aus NIN Tab. 5 (`leitertypen_ortsfest_tabelle.py`, neues Feld `kurz`).
+   Setzt die Isolierung automatisch (pvc/vpe) und stellt das Kurzzeichen voran → `TT 5x2.5mm²`.
+   Context-Processor nutzt jetzt Tab. 5 (ortsfest) statt Tab. 6; UV-Default 4%.
+2. ✅ **Kabel-Autofill Gesamtleiterzahl** (Commit `b85c2f9`) — getrenntes Dropdown „Adern
+   gesamt" (fürs Label) neben „belastete Leiter" (für die Berechnung). Default folgt der
+   belasteten Zahl (2→3, 3→5 Adern), manuell überschreibbar, beim Öffnen aus dem Kabel-String
+   geparst. IK-Modal-Übernehmen leitet gesamt analog aus belasteten Leitern ab.
+3b. ✅ **IK-Modal: Leitungsprüfung nutzt IK-Rechner-Parameter** (Commit `ad8fde8`) — keine
+   Doppel-Eingabe mehr (Querschnitt/Länge/Material/Schutzorgan/Nennstrom/Abschaltzeit/
+   Betriebsstrom/Adern parallel/IK-Anfang kommen aus dem IK-Rechner). Zusatz-Parameter per
+   JS direkt ÜBER das IK-Ergebnis einsortiert, die 4 Ampelkarten direkt DARUNTER. IK-Feld-
+   Änderungen lösen die Leitungsprüfung mit aus.
+
+### NOCH OFFEN aus Paket 1:
 4. **Echte Verlinkungen** zu Verlegearten/Isolierungen (bisher nur Hinweistext „NIN Tab. 3/4-7").
 Details: Memory `project_paket_1_ik_modal`.
 
