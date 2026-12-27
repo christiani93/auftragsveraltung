@@ -37,6 +37,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from .storage import JsonStore
+from .trafo_tabelle import berechne_einspeisung
 
 
 # ----- Repositories -----------------------------------------------------------
@@ -1447,6 +1448,48 @@ def teil_last_kw(teil: Dict[str, Any]) -> Optional[float]:
     return None
 
 
+# Trafo-Einspeisung als Wurzel: Felder, die am Anlagenteil gespeichert werden,
+# um den Wurzel-Ik aus einem Verteiltrafo (statt gemessen) zu berechnen.
+TRAFO_EINSPEISUNG_FELDER = (
+    "trafo_kva", "trafo_kabel_laenge", "trafo_kabel_querschnitt",
+    "trafo_kabel_material", "trafo_adern_parallel",
+)
+
+
+def trafo_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
+    """Kurzschlussstrom (L-PE, 1-polig) aus einer am Anlagenteil hinterlegten
+    Trafo-Einspeisung — am Speisepunkt, nach optionalem Speisekabel. Dient als
+    Wurzel-Ik, wenn kein Wert gemessen wurde. None, wenn kein Trafo gewählt ist.
+    """
+    if not teil:
+        return None
+    kva = _to_float(teil.get("trafo_kva"))
+    if not kva:
+        return None
+    r = berechne_einspeisung(
+        kva=kva,
+        kabel_laenge=_to_float(teil.get("trafo_kabel_laenge")) or 0,
+        kabel_querschnitt=_to_float(teil.get("trafo_kabel_querschnitt")) or 0,
+        adern_parallel=int(_to_float(teil.get("trafo_adern_parallel")) or 1),
+        material=teil.get("trafo_kabel_material") or "cu",
+    )
+    if r.get("fehler"):
+        return None
+    # L-PE (1-polig): nach Speisekabel, sonst an den Trafo-Klemmen.
+    return r.get("ik1_a") or r.get("ik1_trafo_a")
+
+
+def wurzel_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
+    """Massgeblicher Ik an einem Anlagenteil: gemessener Wert hat Vorrang,
+    sonst (falls hinterlegt) der aus der Trafo-Einspeisung berechnete Wert."""
+    if not teil:
+        return None
+    gemessen = _to_float(teil.get("gemessen_ik_a"))
+    if gemessen is not None:
+        return gemessen
+    return trafo_ik_a(teil)
+
+
 def baue_aufbau_baum(anlage_id: str) -> List[Dict[str, Any]]:
     """Baut die Aufbau-Hierarchie aller Anlagenteile einer Anlage als Forest.
 
@@ -1539,13 +1582,16 @@ def baue_aufbau_baum(anlage_id: str) -> List[Dict[str, Any]]:
         return summe
 
     def _ikmax(node: Dict[str, Any], geerbt: Optional[Dict[str, Any]]) -> None:
-        eigen_ik = _to_float(node["teil"].get("gemessen_ik_a"))
+        teil = node["teil"]
+        eigen_gemessen = _to_float(teil.get("gemessen_ik_a"))
+        eigen_ik = eigen_gemessen if eigen_gemessen is not None else trafo_ik_a(teil)
+        node["ikmax_aus_trafo"] = eigen_gemessen is None and eigen_ik is not None
         if eigen_ik is not None:
             node["effektiver_ikmax_a"] = eigen_ik
             node["ikmax_geerbt_von"] = None
             quelle_fuer_kinder = node
         elif geerbt is not None:
-            node["effektiver_ikmax_a"] = _to_float(geerbt["teil"].get("gemessen_ik_a"))
+            node["effektiver_ikmax_a"] = wurzel_ik_a(geerbt["teil"])
             node["ikmax_geerbt_von"] = geerbt["teil"]
             quelle_fuer_kinder = geerbt
         else:

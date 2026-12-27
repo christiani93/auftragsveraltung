@@ -24,11 +24,14 @@ from models.repos import (
     anlagenteile_fuer_anlage,
     baue_aufbau_baum,
     fi_erforderlich,
+    ik_anfang_fuer_teil,
     kunden,
     sichtbare_kunden,
     messprotokolle_fuer_anlage,
     moegliche_eltern,
 )
+from models.ik_berechnung import parse_querschnitt
+from models.trafo_tabelle import TRAFO_KVA
 
 bp = Blueprint("installations", __name__)
 
@@ -113,6 +116,13 @@ def _form_to_teil(form) -> dict:
         "leistung_kw": form.get("leistung_kw", "").strip() or None,
         "stromstaerke_a": form.get("stromstaerke_a", "").strip() or None,
         "gemessen_ik_a": form.get("gemessen_ik_a", "").strip() or None,
+        # Einspeisung ab Netztrafo (Wurzel): berechnet den Ik, wenn kein Wert
+        # gemessen wurde — siehe models.repos.trafo_ik_a / wurzel_ik_a.
+        "trafo_kva": form.get("trafo_kva", "").strip() or None,
+        "trafo_kabel_laenge": form.get("trafo_kabel_laenge", "").strip() or None,
+        "trafo_kabel_querschnitt": form.get("trafo_kabel_querschnitt", "").strip() or None,
+        "trafo_kabel_material": form.get("trafo_kabel_material", "").strip() or None,
+        "trafo_adern_parallel": form.get("trafo_adern_parallel", "").strip() or None,
         # Technische Daten — für Messprotokoll-Vorausfüllung
         "kabel": form.get("kabel", "").strip(),
         "sicherungsnr": form.get("sicherungsnr", "").strip(),
@@ -128,6 +138,23 @@ def _form_to_teil(form) -> dict:
     }
 
 
+def _rechner_prefill(teil: dict) -> dict:
+    """Werte dieses Anlagenteils, mit denen die Rechner-Links vorbefüllt werden
+    (soweit der jeweilige Rechner die Felder als Query-Parameter kennt)."""
+    prefill: dict = {}
+    ik = ik_anfang_fuer_teil(teil.get("id")) if teil.get("id") else None
+    if ik:
+        prefill["ik_anfang"] = round(ik)
+    strom = (teil.get("stromstaerke_a") or "").strip()
+    if strom:
+        prefill["betriebsstrom"] = strom
+        prefill["nennstrom"] = strom
+    qs = parse_querschnitt(teil.get("kabel")) if teil.get("kabel") else None
+    if qs:
+        prefill["querschnitt"] = qs
+    return prefill
+
+
 def _teil_edit_context(teil: dict, anlage: dict, neu: bool, **extra) -> dict:
     """Kontextdaten für das Anlagenteil-Edit-Template."""
     ausgenommen = teil.get("id") if not neu else None
@@ -139,6 +166,8 @@ def _teil_edit_context(teil: dict, anlage: dict, neu: bool, **extra) -> dict:
         eltern_optionen=moegliche_eltern(anlage["id"], ausgenommen) if anlage else [],
         fi_erforderlich=fi_erforderlich(teil.get("typ")),
         teil_datei_kategorien=TEIL_DATEI_KATEGORIEN,
+        trafo_kva_liste=TRAFO_KVA,
+        rechner_prefill=_rechner_prefill(teil),
         **extra,
     )
 

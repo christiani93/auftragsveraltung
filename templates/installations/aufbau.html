@@ -28,7 +28,7 @@
         weitergegeben — mehr kann physikalisch nicht durch die Vorsicherung fliessen. Die reale
         Überlast wird am Knoten selbst trotzdem angezeigt.</li>
     <li><strong>Gleichzeitigkeit</strong>: Eigene Last ÷ Summe nachgelagert — Verhältnis der erfassten eigenen Last (z.B. Vorsicherung) zur Summe der nachgelagerten Lasten. Nur wenn beide Werte vorhanden.</li>
-    <li><strong>IKmax</strong>: Eigener gemessener Kurzschlussstrom, oder geerbt von der nächsten gemessenen Verteilung weiter oben.</li>
+    <li><strong>IKmax</strong>: Eigener gemessener Kurzschlussstrom, aus einem hinterlegten Netztrafo berechnet, oder geerbt von der nächsten Verteilung weiter oben.</li>
   </ul>
 </div>
 
@@ -114,6 +114,8 @@
         {{ '%.0f'|format(node.effektiver_ikmax_a) }} A
         {% if node.ikmax_geerbt_von %}
           <div class="text-muted small">geerbt von {{ node.ikmax_geerbt_von.bezeichnung }}</div>
+        {% elif node.ikmax_aus_trafo %}
+          <div class="text-muted small">🔋 aus Trafo {{ node.teil.trafo_kva }} kVA (berechnet)</div>
         {% endif %}
       {% else %}
         <span class="text-muted">—</span>

@@ -37,7 +37,7 @@
 
     <div class="col-md-6">
       <label class="form-label">Übergeordneter Anlagenteil</label>
-      <select name="parent_id" class="form-select">
+      <select name="parent_id" class="form-select" id="parent-select">
         <option value="">— keine (Wurzel der Anlage) —</option>
         {% for v in eltern_optionen %}
         <option value="{{ v.id }}" {% if teil.parent_id == v.id %}selected{% endif %}>
@@ -71,7 +71,54 @@
       <label class="form-label">Gemessener Kurzschlussstrom Ik [A]</label>
       <input type="text" inputmode="decimal" name="gemessen_ik_a" class="form-control"
              value="{{ teil.gemessen_ik_a or '' }}" placeholder="optional">
-      <small class="text-muted">Wird als IKmax für nachgelagerte Teile übernommen.</small>
+      <small class="text-muted">Wird als IKmax für nachgelagerte Teile übernommen. Hat Vorrang vor dem Trafo-Wert.</small>
+    </div>
+
+    <!-- Einspeisung ab Netztrafo (nur sinnvoll an der Wurzel = ohne übergeordneten Teil) -->
+    <div class="col-12" id="trafo-wurzel-block">
+      <div class="border rounded p-3 bg-body-tertiary">
+        <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+          <span class="fw-semibold">🔋 Einspeisung ab Netztrafo (Wurzel)</span>
+          <small class="text-muted">Ik wird aus dem Verteiltrafo berechnet, wenn oben kein Ik gemessen ist.</small>
+        </div>
+        <div class="row g-2 align-items-end">
+          <div class="col-6 col-md-3">
+            <label class="form-label small mb-1">Trafo-Nennleistung</label>
+            <select name="trafo_kva" class="form-select form-select-sm" id="trafo-kva">
+              <option value="">— kein Trafo —</option>
+              {% for k in trafo_kva_liste %}
+              <option value="{{ k }}" {% if (teil.trafo_kva|string) == (k|string) %}selected{% endif %}>{{ k }} kVA</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Speisekabel Länge [m]</label>
+            <input type="text" inputmode="decimal" name="trafo_kabel_laenge" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_kabel_laenge or '' }}" placeholder="optional">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Querschnitt [mm²]</label>
+            <input type="text" inputmode="decimal" name="trafo_kabel_querschnitt" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_kabel_querschnitt or '' }}" placeholder="optional">
+          </div>
+          <div class="col-6 col-md-2">
+            <label class="form-label small mb-1">Material</label>
+            <select name="trafo_kabel_material" class="form-select form-select-sm es-in">
+              <option value="cu" {% if (teil.trafo_kabel_material or 'cu') == 'cu' %}selected{% endif %}>Kupfer</option>
+              <option value="al" {% if teil.trafo_kabel_material == 'al' %}selected{% endif %}>Aluminium</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small mb-1">Adern ∥</label>
+            <input type="text" inputmode="numeric" name="trafo_adern_parallel" class="form-control form-control-sm es-in"
+                   value="{{ teil.trafo_adern_parallel or '' }}" placeholder="1">
+          </div>
+          <div class="col-12 col-md-2">
+            <div class="small text-muted">Berechneter Ik (L-PE)</div>
+            <div class="fs-6 fw-bold" id="trafo-ik-ausgabe">–</div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <hr class="mt-3 mb-1">
@@ -145,6 +192,29 @@
     {% endif %}
   </div>
 </form>
+
+{% set pf = rechner_prefill %}
+<div class="card card-body mt-3">
+  <h2 class="h6 mb-1">🧮 Rechner &amp; Nachschlagewerke</h2>
+  <p class="text-muted small mb-2">
+    Öffnen in neuem Tab{% if pf %} — mit den Daten dieses Anlagenteils vorbefüllt
+    ({% if pf.ik_anfang %}Ik-Anfang {{ (pf.ik_anfang/1000)|round(2) }} kA{% endif %}{% if pf.betriebsstrom %}{% if pf.ik_anfang %}, {% endif %}I<sub>B</sub> {{ pf.betriebsstrom }} A{% endif %}{% if pf.querschnitt %}, {{ pf.querschnitt }} mm²{% endif %}){% endif %}.
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-primary" target="_blank"
+       href="{{ url_for('rechner.leitung_rechner', **pf) }}">✅ Leitung prüfen</a>
+    <a class="btn btn-sm btn-outline-primary" target="_blank"
+       href="{{ url_for('rechner.ik_rechner', **pf) }}">⚡ IK / Spannungsabfall</a>
+    <a class="btn btn-sm btn-outline-secondary" target="_blank"
+       href="{{ url_for('rechner.querschnitt_rechner') }}">🔌 Querschnitt (NIN)</a>
+    <a class="btn btn-sm btn-outline-secondary" target="_blank"
+       href="{{ url_for('rechner.verlegeart_rechner') }}">🧭 Verlegeart (Tab. 3)</a>
+    <a class="btn btn-sm btn-outline-secondary" target="_blank"
+       href="{{ url_for('rechner.motoren_rechner') }}">⚙️ Motoren-Richtwerte</a>
+    <a class="btn btn-sm btn-outline-secondary" target="_blank"
+       href="{{ url_for('rechner.einspeisung_rechner') }}">🔋 Einspeisung (Netztrafo)</a>
+  </div>
+</div>
 
 {% if not neu %}
 <form id="delete-form" method="post" action="{{ url_for('installations.delete_teil', teil_id=teil.id) }}" class="d-none"></form>
@@ -241,5 +311,57 @@
       box.innerHTML = "";
     }
   });
+
+  // Trafo-Einspeisung: nur an der Wurzel (ohne übergeordneten Teil) relevant.
+  (function () {
+    const parentSel = document.getElementById("parent-select");
+    const block = document.getElementById("trafo-wurzel-block");
+    const kva = document.getElementById("trafo-kva");
+    const ausgabe = document.getElementById("trafo-ik-ausgabe");
+    if (!parentSel || !block || !kva) return;
+
+    function toggleBlock() {
+      block.style.display = parentSel.value ? "none" : "";
+    }
+
+    function fmtKA(a) {
+      if (a == null) return "–";
+      return (a / 1000).toLocaleString("de-CH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kA";
+    }
+
+    let timer = null;
+    function calc() {
+      clearTimeout(timer);
+      timer = setTimeout(doCalc, 200);
+    }
+    function doCalc() {
+      if (!kva.value) { ausgabe.textContent = "–"; return; }
+      const form = kva.closest("form");
+      const d = {
+        kva: kva.value,
+        kabel_laenge: (form.querySelector('[name="trafo_kabel_laenge"]') || {}).value || "",
+        kabel_querschnitt: (form.querySelector('[name="trafo_kabel_querschnitt"]') || {}).value || "",
+        adern_parallel: (form.querySelector('[name="trafo_adern_parallel"]') || {}).value || "",
+        material: (form.querySelector('[name="trafo_kabel_material"]') || {}).value || "cu",
+      };
+      fetch("{{ url_for('rechner.einspeisung_api') }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(d),
+      }).then((r) => r.json()).then((r) => {
+        if (!r || r.fehler) { ausgabe.textContent = "–"; return; }
+        const ik = (r.ik1_a != null) ? r.ik1_a : r.ik1_trafo_a;
+        ausgabe.textContent = fmtKA(ik);
+      }).catch(() => { ausgabe.textContent = "–"; });
+    }
+
+    parentSel.addEventListener("change", toggleBlock);
+    block.querySelectorAll("input, select").forEach((el) => {
+      el.addEventListener("input", calc);
+      el.addEventListener("change", calc);
+    });
+    toggleBlock();
+    calc();
+  })();
 </script>
 {% endblock %}
