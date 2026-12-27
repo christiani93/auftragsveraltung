@@ -565,7 +565,10 @@ def _inject_leitung_optionen():
     from models.querschnitt_berechnung import (
         VERLEGEART_OPTIONEN, VERLEGEART_LABEL, ISOLIERUNGEN, MATERIALIEN,
     )
-    from models.leitertypen_tabelle import leitertypen_json
+    # Fest verlegte Leitungen (Messprotokoll) -> Tab. 5 (ortsfest), nicht Tab. 6
+    # (ortsveränderliche Schnüre). Liefert pro Typ 'isolierung' (pvc/vpe) und ein
+    # kompaktes 'kurz'-Zeichen zum Voranstellen vor das Kabel-Format.
+    from models.leitertypen_ortsfest_tabelle import leitertypen_ortsfest_json
     return {
         "leitung_optionen": {
             "verlegeart_optionen": [(k, VERLEGEART_LABEL[k]) for k in VERLEGEART_OPTIONEN],
@@ -574,8 +577,8 @@ def _inject_leitung_optionen():
             "schutzorgan_typen": SCHUTZORGAN_TYPEN,
             "abschaltzeiten": ABSCHALTZEITEN,
             "nennstroeme_je_zeit": {str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
-            "leitertypen": leitertypen_json(),
-            "uv_grenzwert_default": 3.0,
+            "leitertypen": leitertypen_ortsfest_json(),
+            "uv_grenzwert_default": 4.0,
         }
     }
 

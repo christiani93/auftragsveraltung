@@ -16,16 +16,21 @@ Stand: 2026-12-27
 - Kabel-Autofill `[n]x[QS]mm²`; UV-Grenzwert default **4%**; Label belastete Leiter erklärt.
 - Context-Processor `_inject_leitung_optionen()` → `window.LEITUNG_OPTIONS`.
 
-## IN ARBEIT — Paket 1 Rest-Verbesserungen (User-Wünsche 2026-12-27, NICHT erledigt)
+## ERLEDIGT — Paket 1 Rest: IK-Modal Auto-Berechnung (2026-12-27 abends)
+
+✅ **3. IK-Modal Auto-Berechnung** (Commit folgt): Leitungsprüfungs-Parameter im IK-Modal
+   bauen sich jetzt dynamisch auf (`ikLeitungBautForm()`) und rechnen Auto-Berechnung
+   bei `onchange` (wie im Leitungs-Modal). Container für Ampelkarten unten + Vorausfüllung
+   aus der Zeile. UV=4%, bessere Leiter-Labels. `ikLeitungBerechnen()` + `ikLeitungRendererAmpelkarten()`.
+   Beim Modal-Öffnen wird erste Berechnung gestartet.
+
+## IN ARBEIT — Paket 1 Rest (User-Wünsche 2026-12-27, NOCH OFFEN)
 
 1. **Kabel-Feld: Kabeltyp mit ins Format** — nicht nur `3x2.5mm²`, sondern z.B. `NYM 3x2.5mm²`
-   (Kabeltyp aus Zeile/Auswahl ergänzen).
+   (Kabeltyp aus NIN Tab. 5/6 auswählen und Kabel-Feld automatisch füllen).
 2. **Kabel-Autofill: Gesamtleiterzahl statt belastete Zahl** — belastete Leiter ≠ Adern gesamt!
    2 belastet (230V) = 3-4 Adern, 3 belastet (400V) = 5 bzw. 4 (ohne N) Adern. Belastbarkeit/
    Spannungsabfall rechnen mit belasteter Zahl (korrekt), aber Kabel-Label braucht Gesamtzahl.
-3. **IK-Modal dieselben Verbesserungen** wie Leitungs-Modal: Auto-Berechnung (onchange), UV=4%,
-   bessere Leiter-Labels. ACHTUNG: IK-Modal-Formular wird von `static/ik_rechner.js` gebaut
-   (nicht reines HTML-Template) → aufwändiger.
 4. **Echte Verlinkungen** zu Verlegearten/Isolierungen (bisher nur Hinweistext „NIN Tab. 3/4-7").
 Details: Memory `project_paket_1_ik_modal`.
 

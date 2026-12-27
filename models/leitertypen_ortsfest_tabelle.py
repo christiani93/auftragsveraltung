@@ -58,9 +58,31 @@ LEITERTYPEN_ORTSFEST = [
 ]
 
 
+def kurz_bezeichnung(eintrag: dict) -> str:
+    """Kompaktes Kurzzeichen zum Voranstellen vor das Kabel-Format
+    (z.B. 'TT' -> 'TT 3x2.5mm²').
+
+    Reihenfolge: zuerst das CH/SEV-Kurzzeichen (in der Praxis handgeschrieben,
+    z.B. T-Draht, TT, Tdc), sonst das harmonisierte Cenelec-Zeichen
+    (z.B. H07V-U, CH-N1VV-U). Bei Mehrfach-Angaben ('Tdc / TT') nur die erste
+    Variante. Fällt auf den Klartext-Namen zurück, wenn kein Kurzzeichen da ist.
+    """
+    for feld in ("sev", "cenelec"):
+        wert = (eintrag.get(feld) or "").strip()
+        if wert:
+            # "Tdc / TT" bzw. "H07V-U / H07V-R" -> erste Variante
+            return wert.split("/")[0].split("·")[0].strip()
+    return (eintrag.get("name") or "").strip()
+
+
 def leitertypen_ortsfest_json() -> list[dict]:
-    """Tab.-5-Zeilen inkl. abgeleiteter Isolierstoff-Klasse ('pvc'/'vpe'/None)."""
+    """Tab.-5-Zeilen inkl. abgeleiteter Isolierstoff-Klasse ('pvc'/'vpe'/None)
+    und kompaktem Kurzzeichen ('kurz') zum Voranstellen vor das Kabel-Format."""
     return [
-        {**t, "isolierung": isolierung_fuer_temp(t["max_temp_betrieb"])}
+        {
+            **t,
+            "isolierung": isolierung_fuer_temp(t["max_temp_betrieb"]),
+            "kurz": kurz_bezeichnung(t),
+        }
         for t in LEITERTYPEN_ORTSFEST
     ]
