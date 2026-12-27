@@ -40,8 +40,15 @@ Stand: 2026-12-27
    JS direkt ÜBER das IK-Ergebnis einsortiert, die 4 Ampelkarten direkt DARUNTER. IK-Feld-
    Änderungen lösen die Leitungsprüfung mit aus.
 
+4. ✅ **Nachschlage-Assistenten im IK-Modal** (Commit `e5d91e5`) — die zwei Assistenten vom
+   Standalone-Leitungs-Prüfer jetzt auch im IK-Modal: 🧭 Verlegeart-Assistent (Tab. 3, `VAHilfe`)
+   schreibt ins Verlegeart-Feld, 🏷️ Bauartkurzzeichen/Isolierung (Tab. 5+6, `LeitertypHilfe`)
+   übernimmt die Isolierung. Als aufklappbare `<details>`; neuer Context-Processor
+   `_inject_hilfe_daten()` liefert VA_TAB3/VA_GRUPPEN/LEITERTYPEN/LEITERTYPEN_ORTSFEST.
+
 ### NOCH OFFEN aus Paket 1:
-4. **Echte Verlinkungen** zu Verlegearten/Isolierungen (bisher nur Hinweistext „NIN Tab. 3/4-7").
+- Assistenten (Verlegeart/Leitungstyp) + Kabeltyp-Dropdown könnten auch ins ✅ Leitungs-Modal
+  (#leitungModal) gespiegelt werden (dort bisher nur der Kabeltyp-Dropdown aus Commit b85c2f9).
 Details: Memory `project_paket_1_ik_modal`.
 
 ## ERLEDIGT + DEPLOYED — Paket 2+3 (2026-12-27 abends)
