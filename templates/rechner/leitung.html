@@ -113,6 +113,11 @@
     <summary class="small text-primary" style="cursor:pointer">🧭 Verlegeart aus Installationssituation bestimmen (Tab. 3)</summary>
     <div id="lt-va-hilfe" class="mt-2" style="max-width:640px"></div>
   </details>
+  <details class="mt-2">
+    <summary class="small text-primary" style="cursor:pointer">🏷️ Bauartkurzzeichen / Isolierung nachschlagen (Tab. 6, ortsveränderliche Leiter)</summary>
+    <div class="form-text">Nur Referenz für Schnüre/Schlauchleitungen — nicht Teil der Belastbarkeits-Tabellen für fest verlegte Leitungen oben.</div>
+    <div id="lt-leitertyp-hilfe" class="mt-2" style="max-width:640px"></div>
+  </details>
   <div id="lt-ergebnis" class="mt-3"></div>
 </div>
 
@@ -131,16 +136,22 @@
   };
   window.VA_TAB3 = {{ tab3 | tojson }};
   window.VA_GRUPPEN = {{ va_gruppen | tojson }};
+  window.LEITERTYPEN = {{ leitertypen | tojson }};
   window.LT_PREFILL = {{ prefill | tojson }};
 </script>
 <script src="{{ url_for('static', filename='leitung_pruefung.js') }}"></script>
 <script src="{{ url_for('static', filename='verlegeart_hilfe.js') }}"></script>
+<script src="{{ url_for('static', filename='leitertyp_hilfe.js') }}"></script>
 <script>
   LTRechner.init();
   LTRechner.prefill(window.LT_PREFILL);
   VAHilfe.attach({
     container: document.getElementById("lt-va-hilfe"),
     verlegeartSelect: document.querySelector('#lt-form [name="verlegeart"]')
+  });
+  LeitertypHilfe.attach({
+    container: document.getElementById("lt-leitertyp-hilfe"),
+    isolierungSelect: document.querySelector('#lt-form [name="isolierung"]'),
   });
 </script>
 {% endblock %}

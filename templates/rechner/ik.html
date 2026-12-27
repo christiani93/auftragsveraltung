@@ -26,9 +26,11 @@
     nennstroeme_je_zeit: {{ nennstroeme_je_zeit | tojson }},
     sf_default: {{ sf_default | tojson }}
   };
+  window.IK_PREFILL = {{ prefill | tojson }};
 </script>
 <script src="{{ url_for('static', filename='ik_rechner.js') }}"></script>
 <script>
-  IKRechner.mount(document.getElementById("ik-standalone"));
+  const ikStandaloneForm = IKRechner.mount(document.getElementById("ik-standalone"));
+  if (Object.keys(window.IK_PREFILL).length) IKRechner.prefill(ikStandaloneForm, window.IK_PREFILL);
 </script>
 {% endblock %}

@@ -25,6 +25,7 @@ from models.querschnitt_berechnung import (
     VERLEGEART_OPTIONEN,
     bestimme_querschnitt,
 )
+from models.leitertypen_tabelle import leitertypen_json
 from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
 from models.verlegeart_tabelle import GRUPPEN as VA_GRUPPEN
 from models.verlegeart_tabelle import gruppierte_liste, tab3_json
@@ -45,8 +46,15 @@ def _f(wert):
         return None
 
 
+_IK_PREFILL_FELDER = (
+    "ik_anfang", "rs_anfang", "laenge", "querschnitt", "material", "betriebsstrom",
+    "typ", "nennstrom", "abschaltzeit", "sicherheitsfaktor",
+)
+
+
 @bp.route("/ik")
 def ik_rechner():
+    prefill = {k: request.args.get(k) for k in _IK_PREFILL_FELDER if request.args.get(k)}
     return render_template(
         "rechner/ik.html",
         querschnitte=QUERSCHNITTE,
@@ -54,6 +62,7 @@ def ik_rechner():
         abschaltzeiten=ABSCHALTZEITEN,
         nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
         sf_default=SICHERHEITSFAKTOR_DEFAULT,
+        prefill=prefill,
     )
 
 
@@ -98,6 +107,7 @@ def querschnitt_rechner():
         nennstroeme_standard=NENNSTROEME_STANDARD,
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
+        leitertypen=leitertypen_json(),
     )
 
 
@@ -150,6 +160,7 @@ def leitung_rechner():
         uv_grenzwert_default=UV_GRENZWERT_DEFAULT,
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
+        leitertypen=leitertypen_json(),
         prefill=prefill,
     )
 

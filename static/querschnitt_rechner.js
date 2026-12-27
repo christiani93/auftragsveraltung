@@ -34,7 +34,7 @@
     fetch("/rechner/querschnitt/api", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(daten),
-    }).then((r) => r.json()).then(render).catch(() => {});
+    }).then((r) => r.json()).then((d) => { form()._letztesErgebnis = d; render(d); }).catch(() => {});
   }
 
   function render(d) {
@@ -86,13 +86,33 @@
     ziel.innerHTML = html;
   }
 
-  window.QSRechner = { init: function () {
-    const fe = form();
-    if (!fe) return;
-    fe.querySelectorAll("input,select").forEach((i) => {
-      i.addEventListener("input", recalc);
-      i.addEventListener("change", () => { leiterToggle(); recalc(); });
-    });
-    leiterToggle();
-  } };
+  window.QSRechner = {
+    init: function () {
+      const fe = form();
+      if (!fe) return;
+      fe.querySelectorAll("input,select").forEach((i) => {
+        i.addEventListener("input", recalc);
+        i.addEventListener("change", () => { leiterToggle(); recalc(); });
+      });
+      leiterToggle();
+    },
+    // Baut die Ziel-URL fuer den IK-Rechner-Link, vorbelegt mit dem gewaehlten
+    // Querschnitt + Material + Nennstrom dieser Berechnung.
+    ikRechnerUrl: function (baseUrl) {
+      const fe = form();
+      const ergebnis = fe && fe._letztesErgebnis;
+      const e = ergebnis && ergebnis.ergebnis;
+      const params = new URLSearchParams();
+      if (e) params.set("querschnitt", e.querschnitt);
+      const material = fe.querySelector('[name="material"]');
+      if (material && material.value) params.set("material", material.value);
+      const strom = fe.querySelector('[name="strom"]');
+      if (strom && strom.value) {
+        params.set("nennstrom", strom.value);
+        params.set("betriebsstrom", strom.value);
+      }
+      const qs = params.toString();
+      return qs ? baseUrl + "?" + qs : baseUrl;
+    },
+  };
 })();
