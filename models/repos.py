@@ -289,11 +289,14 @@ MESSPUNKT_FELDER = [
 ]
 
 # Für Messpunkte-Übersicht (Kundenansicht): nur die wichtigsten Spalten für Druck/PDF.
-# Spezialisierte Felder (Länge, R Iso, Ik Ende, Drehfeld, Prüfer, Bemerkung, Kontrolle) werden ausgeblendet.
+# Spezialisierte Felder (Länge, R Iso, Ik Ende, Drehfeld, Prüfer, Bemerkung, Kontrolle,
+# Verteilung?, Betriebsstrom) werden ausgeblendet.
 MESSPUNKT_FELDER_UEBERSICHT = [
     f for f in MESSPUNKT_FELDER
     if f["name"] not in (
+        "ist_verteilung",    # redundant (Teil-Typ schon in Gruppe)
         "laenge_m",          # zu spezialisiert
+        "betriebsstrom_a",   # optional
         "r_iso_mohm",        # zu spezialisiert
         "ik_ende_a",         # zu spezialisiert
         "drehrichtung",      # optional
