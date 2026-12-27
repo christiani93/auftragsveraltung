@@ -45,10 +45,16 @@ Stand: 2026-12-27
    schreibt ins Verlegeart-Feld, 🏷️ Bauartkurzzeichen/Isolierung (Tab. 5+6, `LeitertypHilfe`)
    übernimmt die Isolierung. Als aufklappbare `<details>`; neuer Context-Processor
    `_inject_hilfe_daten()` liefert VA_TAB3/VA_GRUPPEN/LEITERTYPEN/LEITERTYPEN_ORTSFEST.
+5. ✅ **IK-Modal: Kabeltyp ins Kabel-Feld übernehmen** (Commit `71891e1`, SW v14) — Bug: der
+   🏷️-Assistent setzte nur die Isolierung, der Kabeltyp landete nie in „Kabeltyp/Querschnitt",
+   und „Werte übernehmen" füllte das Kabel-Feld nur wenn leer. Fix: `leitertyp_hilfe.js` hat jetzt
+   optionalen `onPick(t)`-Callback; edit.html merkt sich `ikKabeltypKurz` und setzt das Kabel-Feld
+   aktiv auf `[Typ] [Adern gesamt]x[QS]mm²` (z.B. `GKN 5x6mm²`, überschreibend).
 
 ### NOCH OFFEN aus Paket 1:
 - Assistenten (Verlegeart/Leitungstyp) + Kabeltyp-Dropdown könnten auch ins ✅ Leitungs-Modal
   (#leitungModal) gespiegelt werden (dort bisher nur der Kabeltyp-Dropdown aus Commit b85c2f9).
+  USER GEFRAGT (am Ende der Session), Entscheidung noch offen.
 Details: Memory `project_paket_1_ik_modal`.
 
 ## ERLEDIGT + DEPLOYED — Paket 2+3 (2026-12-27 abends)
