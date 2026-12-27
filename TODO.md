@@ -13,13 +13,16 @@ sind gebaut + deployed (Modul `pruefung`, `models/ik_berechnung.py` +
 `/rechner/ik` + `/rechner/querschnitt` + `/rechner/leitung`). Details siehe Memory
 `project_ik_rechner` / `project_querschnitt_rechner` / `project_leitung_pruefer`.
 
+Erledigt (2026-12-27):
+- **Leitungs-Check / Rückrechner** (`/rechner/leitung`): konkrete Leitung gegen 3
+  NIN-Bedingungen (Belastbarkeit, Spg.-Abfall, Abschaltung); rechnet nötigen IK-Anfang
+  zurück. Memory `project_leitung_pruefer`.
+- **Tab. 3 Verlegeart-Assistent** (`/rechner/verlegeart` + Assistent in Querschnitt-
+  Rechner & Leitungs-Check): komplette NIN 5.2.3 Tab. 3 (KZ 1–80) als Lookup, inkl.
+  Hohlraum-Fälle (V/De) und E/F-Mehrdeutigkeit. `models/verlegeart_tabelle.py`,
+  `static/verlegeart_hilfe.js`. Memory `project_verlegeart_assistent`.
+
 Offen:
-- **Tab. 3 (Verlegearten-Zuordnung) — Verlegeart-Assistent**: gewünscht (2026-12-27),
-  damit die Verlegeart A1–G aus der konkreten Installationssituation bestimmt werden
-  kann (statt Fachwissen beim Dropdown). Brauche von Chris den Screenshot/Inhalt von
-  NIN 5.2.3 Tab. 3 (die nummerierten Installationsbeispiele + zugeordnete Referenz-
-  Verlegeart). "(2–5)" noch zu klären. Dann als Auswahl-Helfer in Querschnitt-Rechner
-  + Leitungs-Check einbauen. KEINE Daten raten (Sicherheit).
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
   Teilweise erledigt (2026-12-27). Scharfer Screenshot bestätigt: die Quelle (NIN-PDF)
   druckt diese Spalte AB 50 mm² selbst fehlerhaft (2L < 3L, physikalisch unmöglich;
