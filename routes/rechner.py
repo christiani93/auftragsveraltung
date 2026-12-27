@@ -53,7 +53,7 @@ def _f(wert):
 
 _IK_PREFILL_FELDER = (
     "ik_anfang", "rs_anfang", "laenge", "querschnitt", "material", "betriebsstrom",
-    "typ", "nennstrom", "abschaltzeit", "sicherheitsfaktor",
+    "typ", "nennstrom", "abschaltzeit", "sicherheitsfaktor", "adern_parallel",
 )
 
 
@@ -99,6 +99,7 @@ def ik_api():
         abschaltzeit=abschaltzeit,
         sicherheitsfaktor=sf,
         material=d.get("material") or "cu",
+        adern_parallel=int(_f(d.get("adern_parallel")) or 1),
     )
     return jsonify(ergebnis)
 
@@ -118,6 +119,7 @@ def ik_laenge_api():
         ik_anfang=_f(d.get("ik_anfang")),
         rs_anfang=_f(d.get("rs_anfang")),
         material=d.get("material") or "cu",
+        adern_parallel=int(_f(d.get("adern_parallel")) or 1),
     )
     return jsonify(ergebnis)
 
@@ -195,6 +197,7 @@ _LEITUNG_PREFILL_FELDER = (
     "querschnitt", "laenge", "material", "leiter", "typ", "nennstrom",
     "abschaltzeit", "verlegeart", "isolierung", "umgebungstemp", "anzahl_kreise",
     "ik_anfang", "rs_anfang", "betriebsstrom", "uv_grenzwert", "sicherheitsfaktor",
+    "adern_parallel",
 )
 
 
@@ -245,5 +248,6 @@ def leitung_api():
         rs_anfang=_f(d.get("rs_anfang")),
         sicherheitsfaktor=_f(d.get("sicherheitsfaktor")) or SICHERHEITSFAKTOR_DEFAULT,
         uv_grenzwert=_f(d.get("uv_grenzwert")) or UV_GRENZWERT_DEFAULT,
+        adern_parallel=int(_f(d.get("adern_parallel")) or 1),
     )
     return jsonify(ergebnis)

@@ -62,13 +62,23 @@ def pruefe_leitung(
     rs_anfang: Optional[float] = None,
     sicherheitsfaktor: float = ik.SICHERHEITSFAKTOR_DEFAULT,
     uv_grenzwert: float = UV_GRENZWERT_DEFAULT,
+    adern_parallel: int = 1,
 ) -> dict:
-    """Vollständiger Leitungs-Check. Gibt pro Bedingung einen Block + Gesamturteil."""
+    """Vollständiger Leitungs-Check. Gibt pro Bedingung einen Block + Gesamturteil.
+
+    ``adern_parallel`` > 1: parallel verlegte Adern je Leiter (``querschnitt`` =
+    Einzelader). Wirkung: Belastbarkeit ×n, Schleifenwiderstand/IK/Spannungsabfall
+    mit Gesamtquerschnitt (Einzelader×n). Für die thermische Kurzschlussfestigkeit
+    ist S×n bei gesamtem Ik äquivalent zu S bei Ik/n je Ader — daher ebenfalls
+    korrekt mit dem Gesamtquerschnitt gerechnet.
+    """
     isolierung = str(isolierung or "pvc").lower()
     material = str(material or "cu").lower()
     querschnitt = float(querschnitt or 0)
     laenge = float(laenge or 0)
     anzahl_kreise = int(anzahl_kreise or 1)
+    n_parallel = max(int(adern_parallel or 1), 1)
+    querschnitt_wirksam = querschnitt * n_parallel
     sf = float(sicherheitsfaktor or ik.SICHERHEITSFAKTOR_DEFAULT)
     uv_grenzwert = float(uv_grenzwert or UV_GRENZWERT_DEFAULT)
     typ_key = ik.normalisiere_typ(typ)
@@ -106,6 +116,7 @@ def pruefe_leitung(
         abschaltzeit=abschaltzeit,
         sicherheitsfaktor=sf,
         material=material,
+        adern_parallel=n_parallel,
     )
     r_schleife = res.get("r_schleife")
 
@@ -115,12 +126,14 @@ def pruefe_leitung(
         umgebungstemp=umgebungstemp, anzahl_kreise=anzahl_kreise,
     )
     i_tab = qb.belastbarkeit_tabelle(isolierung, leiter, material, verlegeart, querschnitt)
-    iz = round(i_tab * kf["f_total"], 1) if i_tab is not None else None
+    # Parallele Adern: Belastbarkeit ×n (jede Ader trägt einen Teil des Stroms).
+    iz = round(i_tab * kf["f_total"] * n_parallel, 1) if i_tab is not None else None
     belastbarkeit = {
         "i_tabelle": i_tab,
         "f_temp": kf["f_temp"],
         "f_haeufung": kf["f_haeufung"],
         "f_total": kf["f_total"],
+        "adern_parallel": n_parallel,
         "iz": iz,
         "In": In,
         "bestanden": (iz is not None and iz >= In),
@@ -204,7 +217,7 @@ def pruefe_leitung(
         ik_fuer_therm = erforderlich / sf
         ik_therm_quelle = "mindest_ik_ende"
     kurzschlussfestigkeit = ksf.pruefe_leiter_kurzschluss(
-        isolierung=isolierung, material=material, querschnitt=querschnitt,
+        isolierung=isolierung, material=material, querschnitt=querschnitt_wirksam,
         typ=typ_key, ist_sicherung=ik.ist_sicherung(typ_key),
         erforderlich=erforderlich,
         i_momentan=ik.momentan_ausloesestrom(typ_key, In),
@@ -242,6 +255,7 @@ def pruefe_leitung(
             "leiter": leiter,
             "umgebungstemp": umgebungstemp,
             "anzahl_kreise": anzahl_kreise,
+            "adern_parallel": n_parallel,
             "abschaltzeit": abschaltzeit,
         },
         "belastbarkeit": belastbarkeit,

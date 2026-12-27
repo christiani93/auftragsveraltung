@@ -162,6 +162,11 @@ def _rechner_prefill(teil: dict) -> dict:
     qs = parse_querschnitt(teil.get("kabel")) if teil.get("kabel") else None
     if qs:
         prefill["querschnitt"] = qs
+    parallel = (teil.get("leitung_adern_parallel") or "").strip()
+    if parallel and parallel not in ("1", "0"):
+        prefill["adern_parallel"] = parallel
+    if teil.get("leitung_material"):
+        prefill["material"] = teil["leitung_material"]
     return prefill
 
 

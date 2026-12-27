@@ -118,7 +118,7 @@
     let c1 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(b.bestanden)} p-2 h-100">
       <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">① Überlastschutz</span>${badge(b.bestanden)}</div>
       <div class="mt-1">Iz = <strong>${fmt(b.iz, 1)} A</strong> ${b.In != null ? (b.iz != null && b.iz >= b.In ? "≥" : "&lt;") : ""} In ${fmt(b.In, 0)} A</div>
-      <div class="text-muted small">Tabelle ${fmt(b.i_tabelle, 1)} A · f<sub>T</sub> ${fmt(b.f_temp, 2)} · f<sub>H</sub> ${fmt(b.f_haeufung, 2)} · f ${fmt(b.f_total, 3)}</div>
+      <div class="text-muted small">Tabelle ${fmt(b.i_tabelle, 1)} A · f<sub>T</sub> ${fmt(b.f_temp, 2)} · f<sub>H</sub> ${fmt(b.f_haeufung, 2)} · f ${fmt(b.f_total, 3)}${b.adern_parallel > 1 ? " · × " + b.adern_parallel + " parallel" : ""}</div>
       ${(b.warnungen || []).map((w) => `<div class="text-warning small mt-1">⚠ ${w}</div>`).join("")}
     </div></div>`;
 

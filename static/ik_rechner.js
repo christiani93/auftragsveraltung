@@ -100,6 +100,10 @@
             </select>
           </div>
           <div class="col-6 col-md-3">
+            <label class="form-label small mb-0">Adern parallel</label>
+            <input type="number" step="1" min="1" name="adern_parallel" class="form-control form-control-sm" placeholder="1" title="parallel verlegte Adern je Leiter — Querschnitt = Einzelader">
+          </div>
+          <div class="col-6 col-md-3">
             <label class="form-label small mb-0">Betriebsstrom [A]</label>
             <input type="number" step="any" name="betriebsstrom" class="form-control form-control-sm" placeholder="für Spg.-Abfall">
           </div>
@@ -209,6 +213,7 @@
         rs_anfang: form.querySelector('[name="rs_anfang"]').value,
         querschnitt: form.querySelector('[name="querschnitt"]').value,
         material: form.querySelector('[name="material"]').value,
+        adern_parallel: form.querySelector('[name="adern_parallel"]').value,
       };
       fetch("/rechner/ik/laenge-api", {
         method: "POST",

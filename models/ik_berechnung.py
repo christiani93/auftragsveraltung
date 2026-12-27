@@ -232,6 +232,7 @@ def laenge_aus_ik(
     ik_anfang: Optional[float] = None,
     rs_anfang: Optional[float] = None,
     material: str = "cu",
+    adern_parallel: int = 1,
 ) -> dict:
     """Rückrechnung: Leitungslänge [m] aus gemessenem IK am Ende.
 
@@ -239,10 +240,12 @@ def laenge_aus_ik(
         Rs_anfang  = U / IK_anfang           (oder direkt Rs angegeben)
         Rs_total   = U / IK_ende
         R_schleife = Rs_total - Rs_anfang
-        Laenge     = R_schleife * Querschnitt / (2 * rho)
+        Laenge     = R_schleife * (Querschnitt · Adern∥) / (2 * rho)
     """
     rho = RHO.get(str(material).lower(), RHO["cu"])
     querschnitt = float(querschnitt or 0)
+    n_parallel = max(int(adern_parallel or 1), 1)
+    querschnitt_wirksam = querschnitt * n_parallel
 
     fehler = []
     if rs_anfang is not None and rs_anfang != "":
@@ -268,7 +271,7 @@ def laenge_aus_ik(
                 "keine Leitung. IK-Ende/Querschnitt prüfen."
             )
         else:
-            laenge = r_schleife * querschnitt / (2 * rho)
+            laenge = r_schleife * querschnitt_wirksam / (2 * rho)
 
     return {
         "eingang": {
@@ -298,18 +301,25 @@ def berechne(
     abschaltzeit: float = 0.4,
     sicherheitsfaktor: float = SICHERHEITSFAKTOR_DEFAULT,
     material: str = "cu",
+    adern_parallel: int = 1,
 ) -> dict:
     """Vollständige IK-/UV-Berechnung einer Leitung.
 
     Startwert entweder als ``ik_anfang`` [A] (Kurzschlussstrom am Anfang) oder
     ``rs_anfang`` [Ohm] (Schleifenwiderstand am Anfang). Gibt ein Dict mit allen
     Zwischen- und Endwerten sowie der Bewertung zurück.
+
+    ``adern_parallel`` > 1: parallel verlegte Adern je Leiter. ``querschnitt`` ist
+    der EINZELADER-Querschnitt; der wirksame Schleifenwiderstand (und damit IK und
+    Spannungsabfall) rechnet mit dem Gesamtquerschnitt = Einzelader × Anzahl.
     """
     rho = RHO.get(str(material).lower(), RHO["cu"])
     laenge = float(laenge or 0)
     querschnitt = float(querschnitt or 0)
     betriebsstrom = float(betriebsstrom or 0)
     sf = float(sicherheitsfaktor or SICHERHEITSFAKTOR_DEFAULT)
+    n_parallel = max(int(adern_parallel or 1), 1)
+    querschnitt_wirksam = querschnitt * n_parallel
 
     fehler = []
     if querschnitt <= 0:
@@ -324,7 +334,7 @@ def berechne(
         rs0 = None
         fehler.append("Startwert fehlt (IK am Anfang oder Rs angeben).")
 
-    r_leiter = rho * laenge / querschnitt if querschnitt > 0 else None
+    r_leiter = rho * laenge / querschnitt_wirksam if querschnitt_wirksam > 0 else None
     r_schleife = 2 * r_leiter if r_leiter is not None else None
 
     ik_ende = ik_min = None
@@ -363,6 +373,7 @@ def berechne(
             "abschaltzeit": abschaltzeit,
             "sicherheitsfaktor": sf,
             "material": str(material).lower(),
+            "adern_parallel": n_parallel,
         },
         "rs_anfang": rs0,
         "r_leiter": r_leiter,
