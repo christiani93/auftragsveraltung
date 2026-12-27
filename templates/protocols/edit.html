@@ -235,19 +235,60 @@
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h5 class="modal-title">⚡ Kurzschlussstrom / Spannungsabfall</h5>
+        <h5 class="modal-title">⚡ Kurzschlussstrom / Spannungsabfall + Leitungsprüfungs-Parameter</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
         <p class="text-muted small">
-          Vorausgefüllt aus der Messpunkt-Zeile (Kabel, Länge, Schutzorgan, Betriebsstrom) —
-          „IK am Anfang" kommt von der Verteilung/dem Anschlusspunkt dieses Protokolls, NICHT
-          vom gemessenen Ik-Ende der Zeile. Werte bei Bedarf anpassen.
+          <strong>IK-Rechner:</strong> Vorausgefüllt aus der Messpunkt-Zeile (Kabel, Länge, Schutzorgan, Betriebsstrom).
+          „IK am Anfang" kommt von der Verteilung. Werte bei Bedarf anpassen.
         </p>
         <div id="ik-modal-body"></div>
+
+        <!-- Zusätzliche Leitungsprüfungs-Parameter -->
+        <div class="border-top mt-4 pt-3">
+          <p class="text-muted small mb-3">
+            <strong>Leitungsprüfungs-Parameter:</strong> Ausfüllen, um direkt die 4 NIN-Bedingungen zu prüfen.
+          </p>
+          <div class="row g-2">
+            <div class="col-12"><strong class="text-muted small">Verlegung</strong></div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Verlegeart</label>
+              <select name="ik-leitung_verlegeart" class="form-select form-select-sm">
+                ${(window.LEITUNG_OPTIONS?.verlegeart_optionen || []).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Isolierung</label>
+              <select name="ik-leitung_isolierung" class="form-select form-select-sm">
+                ${Object.entries(window.LEITUNG_OPTIONS?.isolierungen || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Temperatur [°C]</label>
+              <input type="number" step="1" name="ik-leitung_umgebungstemp" class="form-control form-control-sm" value="30">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Anzahl Stromkreise</label>
+              <input type="number" step="1" min="1" name="ik-leitung_anzahl_kreise" class="form-control form-control-sm" value="1">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">Leiter (1-/3-phasig)</label>
+              <select name="ik-leitung_leiter" class="form-select form-select-sm">
+                <option value="2">2 (1-phasig 230 V)</option>
+                <option value="3" selected>3 (3-phasig 400 V)</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small mb-1">UV-Grenzwert [%]</label>
+              <input type="number" step="0.1" name="ik-leitung_uv_grenzwert" class="form-control form-control-sm" value="${window.LEITUNG_OPTIONS?.uv_grenzwert_default || 3.0}">
+            </div>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Werte in Zeile übernehmen (Kabel, Schutzorgan, Länge, Betriebsstrom, Ik-Ende)</button>
+        <button type="button" class="btn btn-sm btn-outline-success" id="ik-leitung-pruefen">🔍 Leitungsprüfung (4 Bedingungen)</button>
+        <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Werte in Zeile übernehmen</button>
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Schließen</button>
       </div>
     </div>
@@ -624,6 +665,106 @@
       })
       .catch(() => {});
   }
+
+  // Leitungsprüfung direkt aus dem IK-Modal durchführen
+  document.getElementById("ik-leitung-pruefen").addEventListener("click", function () {
+    if (!ikForm || !ikAktuelleZeile) return;
+
+    // Werte aus dem IK-Modal lesen
+    const getVal = (name) => { const e = ikForm.querySelector(`[name="${name}"]`); return (e ? e.value : "").trim(); };
+    const getNum = (name) => { const v = getVal(name); return v ? parseFloat(v.replace(",", ".")) : null; };
+    const getValLeitung = (name) => {
+      const ikm = document.querySelector(`[name="ik-${name}"]`);
+      return (ikm ? ikm.value : "").trim();
+    };
+    const getNumLeitung = (name) => { const v = getValLeitung(name); return v ? parseFloat(v.replace(",", ".")) : null; };
+
+    const payload = {
+      querschnitt: getNum("querschnitt"),
+      laenge: getNum("laenge"),
+      typ: getVal("typ"),
+      nennstrom: getNum("nennstrom"),
+      isolierung: getValLeitung("leitung_isolierung"),
+      material: getVal("material"),
+      verlegeart: getValLeitung("leitung_verlegeart"),
+      leiter: parseInt(getValLeitung("leitung_leiter")) || 3,
+      umgebungstemp: getNumLeitung("leitung_umgebungstemp") || 30,
+      anzahl_kreise: parseInt(getValLeitung("leitung_anzahl_kreise")) || 1,
+      abschaltzeit: getNum("abschaltzeit") || 0.4,
+      betriebsstrom: getNum("betriebsstrom"),
+      ik_anfang: window.IK_ANFANG_VERTEILUNG,
+      uv_grenzwert: getNumLeitung("leitung_uv_grenzwert") || 3.0,
+      adern_parallel: 1,
+    };
+
+    fetch("{{ url_for('rechner.leitung_api') }}", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+      .then(r => r.json())
+      .then(result => {
+        // Ergebnis in eine neue "Leitung-Prüfungs-Sektion" rendern (unter dem IK-Ergebnis)
+        let container = document.getElementById("ik-leitung-ergebnis");
+        if (!container) {
+          container = document.createElement("div");
+          container.id = "ik-leitung-ergebnis";
+          container.className = "border-top mt-4 pt-3";
+          ikForm.parentElement.appendChild(container);
+        }
+
+        // Ampelkarten rendern (wie im Leitungs-Modal)
+        let html = "<h6>✅ Leitungsprüfung (4 NIN-Bedingungen):</h6>";
+
+        const renderCard = (bedingung, daten) => {
+          const status = daten.bestanden;
+          let badge = "";
+          if (status === true) badge = '<span class="badge bg-success">✓</span>';
+          else if (status === false) badge = '<span class="badge bg-danger">✗</span>';
+          else if (status === null) badge = '<span class="badge bg-secondary">?</span>';
+
+          return `
+            <div class="card mb-2 small">
+              <div class="card-header py-2 ${status === true ? "bg-success bg-opacity-10" : status === false ? "bg-danger bg-opacity-10" : "bg-secondary bg-opacity-10"}">
+                <strong>${bedingung}</strong> ${badge}
+              </div>
+              <div class="card-body small">
+                ${(() => {
+                  if (bedingung.includes("Belastbarkeit")) {
+                    return `Iz = ${daten.iz || "—"} A ≥ In ${daten.In} A`;
+                  } else if (bedingung.includes("Spannungsabfall")) {
+                    return `ΔU = ${(daten.uv_prozent_massgeblich || "—").toLocaleString("de-CH", {minimumFractionDigits: 2})} % ≤ ${daten.grenzwert} %`;
+                  } else if (bedingung.includes("Abschaltung")) {
+                    return `Ik am Ende ≥ ${daten.erforderlich || "—"} A`;
+                  } else if (bedingung.includes("Kurzschlussfestigkeit")) {
+                    return `t zulässig ≥ Abschaltzeit`;
+                  }
+                  return "";
+                })()}
+              </div>
+            </div>
+          `;
+        };
+
+        if (result.belastbarkeit) html += renderCard("1️⃣ Belastbarkeit", result.belastbarkeit);
+        if (result.spannungsabfall) html += renderCard("2️⃣ Spannungsabfall", result.spannungsabfall);
+        if (result.abschaltung) html += renderCard("3️⃣ Abschaltung", result.abschaltung);
+        if (result.kurzschlussfestigkeit) html += renderCard("4️⃣ Kurzschlussfestigkeit", result.kurzschlussfestigkeit);
+
+        if (result.gesamt === true) {
+          html += `<div class="alert alert-success small"><strong>✓ Leitung ist zulässig</strong></div>`;
+        } else if (result.gesamt === false) {
+          html += `<div class="alert alert-danger small"><strong>✗ Leitung ist nicht zulässig</strong></div>`;
+        } else {
+          html += `<div class="alert alert-secondary small"><strong>? Prüfung teilweise / unvollständig</strong></div>`;
+        }
+
+        container.innerHTML = html;
+      })
+      .catch(err => {
+        console.error("Leitung-API Fehler:", err);
+      });
+  });
 
   document.getElementById("ik-uebernehmen").addEventListener("click", function () {
     if (!ikForm || !ikAktuelleZeile) return;
