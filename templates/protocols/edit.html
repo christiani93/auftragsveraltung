@@ -245,18 +245,11 @@
         </p>
         <div id="ik-modal-body"></div>
 
-        <!-- Zusätzliche Leitungsprüfungs-Parameter -->
-        <div class="border-top mt-4 pt-3">
-          <p class="text-muted small mb-3">
-            <strong>Leitungsprüfungs-Parameter:</strong> Ausfüllen, um direkt die 4 NIN-Bedingungen zu prüfen (auto-aktualisiert bei Änderung).
-          </p>
-          <div id="ik-leitung-parameter-container">
-            <!-- Wird dynamisch aufgebaut von ikLeitungBautForm() -->
-          </div>
-          <div class="mt-3" id="ik-leitung-ergebnis-container">
-            <!-- 4 Ampelkarten werden hier eingefügt -->
-          </div>
-        </div>
+        <!-- Leitungsprüfungs-Parameter + 4 Ampelkarten werden per JS in den
+             IK-Rechner einsortiert: die Zusatz-Parameter ÜBER das IK-Ergebnis,
+             die Leitungsprüfungs-Ampelkarten direkt DARUNTER. -->
+        <div id="ik-leitung-parameter-container"></div>
+        <div id="ik-leitung-ergebnis-container"></div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-primary" id="ik-uebernehmen">Werte in Zeile übernehmen</button>
@@ -386,6 +379,15 @@
     body.innerHTML = "";
     ikForm = IKRechner.mount(body);
 
+    // Zusatz-Parameter-/Ergebnis-Container sicherstellen: sie werden weiter unten
+    // IN den IK-Rechner einsortiert und daher beim nächsten Öffnen von
+    // body.innerHTML = "" mitgelöscht -> hier bei Bedarf neu anlegen.
+    const ikModalBody = body.parentElement;
+    let ikParamC = document.getElementById("ik-leitung-parameter-container");
+    if (!ikParamC) { ikParamC = document.createElement("div"); ikParamC.id = "ik-leitung-parameter-container"; ikModalBody.appendChild(ikParamC); }
+    let ikResultC = document.getElementById("ik-leitung-ergebnis-container");
+    if (!ikResultC) { ikResultC = document.createElement("div"); ikResultC.id = "ik-leitung-ergebnis-container"; ikModalBody.appendChild(ikResultC); }
+
     IKRechner.prefill(ikForm, {
       // IK am Anfang = Wert der Verteilung/des Anschlusspunkts dieses Protokolls
       // (gemessen oder vererbt) — NICHT das gemessene Ik-Ende dieser Zeile.
@@ -414,6 +416,18 @@
     const setInputLt = (name, val) => { const e = document.getElementById("ik-leitung-parameter-container").querySelector(`[name="ik-leitung_${name}"]`); if (e && val) e.value = val; };
     setInputLt("verlegeart", getValMp("verlegeart") || "B2");
     setInputLt("isolierung", getValMp("isolierung") || "pvc");
+
+    // Zusatz-Parameter + Ampelkarten in den IK-Rechner einsortieren:
+    // Parameter ÜBER das IK-Ergebnis, die Leitungsprüfungs-Ampelkarten direkt DARUNTER.
+    const ikErgebnisEl = ikForm.querySelector(".ik-ergebnis");
+    if (ikErgebnisEl && ikParamC && ikResultC) {
+      ikForm.insertBefore(ikParamC, ikErgebnisEl);
+      ikForm.insertBefore(ikResultC, ikErgebnisEl.nextSibling);
+    }
+    // Änderungen an den IK-Rechner-Feldern (Querschnitt/Länge/Material/Schutzorgan/
+    // Nennstrom/Abschaltzeit/Betriebsstrom) sollen auch die Leitungsprüfung neu rechnen.
+    ikForm.addEventListener("change", ikLeitungBerechnen);
+
     // Auto-Berechnung starten
     ikLeitungBerechnen();
 
@@ -737,8 +751,11 @@
 
     const container = document.getElementById("ik-leitung-parameter-container");
     container.innerHTML = `
-      <div class="row g-2">
-        <div class="col-12"><strong class="text-muted small">Verlegung</strong></div>
+      <div class="row g-2 border-top mt-3 pt-3">
+        <div class="col-12">
+          <strong class="text-muted small">Leitungsprüfung — Zusatz-Parameter (NIN)</strong>
+          <span class="text-muted small d-block">Querschnitt, Länge, Material, Schutzorgan, Nennstrom, Abschaltzeit &amp; Betriebsstrom kommen aus dem IK-Rechner oben.</span>
+        </div>
         <div class="col-md-4">
           <label class="form-label small mb-1">Verlegeart <small class="text-muted">(NIN Tab. 3)</small></label>
           <select name="ik-leitung_verlegeart" class="form-select form-select-sm" onchange="ikLeitungBerechnen()">
@@ -760,29 +777,10 @@
           <input type="number" step="1" min="1" name="ik-leitung_anzahl_kreise" class="form-control form-control-sm" value="1" placeholder="1" onchange="ikLeitungBerechnen()">
         </div>
         <div class="col-md-4">
-          <label class="form-label small mb-1">Belastete Leiter / Phasenzahl</label>
+          <label class="form-label small mb-1">Belastete Leiter / Phasenzahl <small class="text-muted">(für die Berechnung)</small></label>
           <select name="ik-leitung_leiter" class="form-select form-select-sm" onchange="ikLeitungBerechnen()">
-            <option value="2">2 belastet (1-phasig 230 V, 3-4 Leiter gesamt)</option>
-            <option value="3" selected>3 belastet (3-phasig 400 V, 4-5 Leiter gesamt)</option>
-          </select>
-        </div>
-
-        <div class="col-12 mt-3"><strong class="text-muted small">Schutzorgan &amp; Betrieb</strong></div>
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Schutzorgan-Typ</label>
-          <select name="ik-leitung_typ" class="form-select form-select-sm" onchange="ikLeitungBerechnen()">
-            <option value="">—</option>
-            ${Object.entries(opts.schutzorgan_typen || {}).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}
-          </select>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Nennstrom [A]</label>
-          <input type="number" step="any" name="ik-leitung_nennstrom" class="form-control form-control-sm" placeholder="z.B. 16" onchange="ikLeitungBerechnen()">
-        </div>
-        <div class="col-md-4">
-          <label class="form-label small mb-1">Abschaltzeit [s]</label>
-          <select name="ik-leitung_abschaltzeit" class="form-select form-select-sm" onchange="ikLeitungBerechnen()">
-            ${(opts.abschaltzeiten || []).map(z => `<option value="${z}">${z} s</option>`).join("")}
+            <option value="2">2 belastet (1-phasig 230 V, 3-4 Adern gesamt)</option>
+            <option value="3" selected>3 belastet (3-phasig 400 V, 4-5 Adern gesamt)</option>
           </select>
         </div>
         <div class="col-md-4">
@@ -805,21 +803,23 @@
     const ikGetNum = (name) => { const v = ikGetVal(name); return v ? parseFloat(v.replace(",", ".")) : null; };
 
     const payload = {
+      // Aus dem IK-Rechner oben (keine Doppel-Eingabe):
       querschnitt: ikGetNum("querschnitt"),
       laenge: ikGetNum("laenge"),
-      typ: getVal("leitung_typ"),
-      nennstrom: getNum("leitung_nennstrom"),
-      isolierung: getVal("leitung_isolierung"),
+      typ: ikGetVal("typ"),
+      nennstrom: ikGetNum("nennstrom"),
       material: ikGetVal("material"),
+      betriebsstrom: ikGetNum("betriebsstrom"),
+      abschaltzeit: ikGetNum("abschaltzeit") || 0.4,
+      adern_parallel: parseInt(ikGetVal("adern_parallel")) || 1,
+      // Zusatz-Parameter nur für die Leitungsprüfung:
+      isolierung: getVal("leitung_isolierung"),
       verlegeart: getVal("leitung_verlegeart"),
       leiter: parseInt(getVal("leitung_leiter")) || 3,
       umgebungstemp: getNum("leitung_umgebungstemp") || 30,
       anzahl_kreise: parseInt(getVal("leitung_anzahl_kreise")) || 1,
-      abschaltzeit: getNum("leitung_abschaltzeit") || 0.4,
-      betriebsstrom: ikGetNum("betriebsstrom"),
-      ik_anfang: window.IK_ANFANG_VERTEILUNG,
       uv_grenzwert: getNum("leitung_uv_grenzwert") || 4.0,
-      adern_parallel: parseInt(ikGetVal("adern_parallel")) || 1,
+      ik_anfang: ikGetNum("ik_anfang") || window.IK_ANFANG_VERTEILUNG,
     };
 
     fetch("{{ url_for('rechner.leitung_api') }}", {
@@ -900,11 +900,12 @@
     const tr = ikAktuelleZeile;
     const qs = g("querschnitt");
 
-    // Kabel-Format: [n]x[QS]mm² (z.B. 3x2.5mm²)
-    // Anzahl Leiter aus Leitungsprüfungs-Parametern
-    const anzahlLeiter = gL("leiter");
+    // Kabel-Format: [Adern gesamt]x[QS]mm² (z.B. 5x2.5mm²). Das IK-Modal hat kein
+    // eigenes "Adern gesamt"-Feld -> aus belasteten Leitern ableiten
+    // (2 belastet/230V -> 3 Adern L+N+PE, 3 belastet/400V -> 5 Adern 3L+N+PE).
+    const adernGesamt = gL("leiter") === "2" ? "3" : "5";
     if (qs && !zeilenFeld(tr, "kabel")) {
-      zeilenFeldSetzenWennLeer(tr, "kabel", anzahlLeiter + "x" + qs + "mm²");
+      zeilenFeldSetzenWennLeer(tr, "kabel", adernGesamt + "x" + qs + "mm²");
     }
 
     const typSel = ikForm.querySelector('[name="typ"]');
