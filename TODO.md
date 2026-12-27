@@ -3,9 +3,27 @@
 > Persistente ToDo-Liste fuer dieses Projekt. Wird beim Wechsel ins Projekt von
 > Claude gelesen. Bei Aenderungen manuell aktuell halten.
 
-Stand: 2026-09-02
+Stand: 2026-12-27
 
-Keine offenen Punkte.
+## Neu (2026-12-27): Elektro-Rechner (live auf Server)
+
+IK-/Spannungsabfall-Rechner und Querschnitt-Rechner sind gebaut + deployed
+(Modul `pruefung`, `models/ik_berechnung.py` + `models/querschnitt_berechnung.py`,
+`routes/rechner.py`, `/rechner/ik` + `/rechner/querschnitt`). Details siehe Memory
+`project_ik_rechner` / `project_querschnitt_rechner`.
+
+Offen:
+- **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
+  Teilweise erledigt (2026-12-27). Scharfer Screenshot bestätigt: die Quelle (NIN-PDF)
+  druckt diese Spalte AB 50 mm² selbst fehlerhaft (2L < 3L, physikalisch unmöglich;
+  300 mm² = "5433"-Glitch). Kleine Querschnitte 1,5–35 mm² sind sauber und jetzt in
+  `_T15` eingetragen. ≥50 mm² bleibt bewusst `None` (kein autoritativer Wert
+  verifizierbar, nur ±3 % Rekonstruktion → zu riskant für Sicherheits-Dimensionierung).
+  Zum Schliessen: echte NIN-Buchwerte Spalte 1 ≥50 mm² ablesen → `_T15` ergänzen.
+- Querschnitt-Rechner v2 (nur falls gewünscht): mineralisolierte Kabel (Tab. 8/9),
+  Erdreich-Häufung (Tab. 22/23), Erdreich-Wärmeleitfähigkeit (Tab. 20).
+- IK-Rechner: Rückrechnen (Länge/Parameter aus gemessenem Wert) — war als
+  "Zukunftsmusik" markiert.
 
 ## Neu (2026-09-02): Lagermaterial-Modul
 
@@ -109,6 +127,105 @@ Grosse Erweiterung in dieser Session (Commits bis `c61af5e`):
   Artikel — Lieferscheine erst ab Anfang August eingelesen, Restbestand davor nicht
   erfasst → gespeicherter/voraussichtlicher Bestand tendenziell zu tief, bis gezählt.
   Bohrer D3,5mm (`Spiralbohrer…D3,5MM`, Art `0625250350 961`) hat noch keinen EAN.
+
+## Erledigt 2026-11-18 (diese Session)
+
+- **Messprotokoll-Tabelle schmaler**: feste Spaltenbreiten via `<colgroup>` (statt
+  content-getriebenem Auto-Layout) + Zeilenumbruch statt Überlauf, erste Spalte
+  (Datum) sticky beim horizontalen Scrollen. Blätter `templates/protocols/detail.html`
+  + `messpunkte_kunde.html`, CSS `.protokoll-tabelle` in `static/style.css`.
+- **Öffentlicher QR-Link pro Verteilung**: Anlagenteil (Typ „Verteilung") bekommt
+  optional `public_token` (`secrets.token_urlsafe(16)`). Öffentliche, loginfreie Seite
+  `/v/<token>` (neues Blueprint `routes/public.py`, in `app.py` via
+  `endpoint.startswith("public.")` aus `require_login()` ausgenommen) zeigt NUR
+  Schema/Legende/Foto dieser Verteilung. QR-Code/Label zum Ausdrucken
+  (`installations.qr_label` + `/teil/<id>/qr.png`). **Neue Dependency `qrcode`**
+  (pure-Python, nutzt Pillow — HostPoint-OK) in `requirements.txt`.
+- **Sammel-QR-Druck pro Kunde**: `/anlagen/kunde/<id>/qr-labels` rendert alle
+  Verteilungen eines Kunden als 3-Spalten-Raster auf einem Blatt (fehlende Tokens
+  werden dabei auto-erzeugt) → Papier sparen. Button auf der Kunden-Detailseite.
+- **Würth-Angebot 143718414 abgeglichen** (Analyse, kein Code): Excel-Liste auf
+  Chris' Desktop `Wuerth-Angebot-143718414_Lagerabgleich.xlsx` (Übersicht + Angebot
+  463 Pos. farbcodiert + „Nur im Lager" 147). Abgleich-Quirk siehe
+  Memory `project_lagermaterial` (VE-Code-Suffix in gespeicherter `bestellnummer`).
+  Zahlen: 94 aktiv im Lager · 2 ausgelaufen · 367 neu · 26 Würth-Auslauf (Preis 0.00,
+  davon 24 Aderendhülsen-Altserie + 2 Gestell-Boxen). Kundennr **361057240** (ETAVIS).
+- **Zusammenfassungs-XLSX + Generator-Skript** auf Chris' Desktop erstellt:
+  `Lager-Abgleich-Zusammenfassung.xlsx` (Blatt 1 Status-Übersicht, Blatt 2
+  Bezeichnungs-Beispiele) + `Lager-Abgleich-Zusammenfassung.py` (openpyxl, via
+  PowerShell-Python laufen lassen — Bash-Tool findet kein Python, siehe Memory
+  `reference_dev_env`).
+
+**Erledigt (Würth-Lagerabgleich):** ALLE 463 Angebots-Positionen in Klartext
+ausgeschrieben (Kategorie + Typ + Grösse) → neue Datei auf Chris' Desktop
+`Wuerth-Angebot-143718414_Lagerabgleich_Klartext.xlsx` (non-destruktiv, Original
+bleibt; Würth-Kurzcode zur Referenz in neuer Spalte „Würth-Kurzbez. (Original)").
+Blatt „Angebot (463 Pos.)" Spalte B = Klartext. Blatt „Nur im Lager (147)"
+ebenfalls auf Klartext umgeschrieben (129 Positionen; 18 reine Bohrer-Kurznamen
+wie „Bohrer 7.5mm" bewusst belassen laut Memory), Würth-Rohtext in Spalte
+„Würth-Original (Lang)". Jetzt sind beide Blätter vollständig lesbar.
+- **Druck-Katalog** `Lager-Katalog-Druck.html` auf Chris' Desktop: eine Druckseite
+  pro Lagerort (22 Seiten, 243 Lager-Positionen = 96 „Im Lager" aus Angebot + 147
+  Lager-only), Tabelle Bezeichnung/Bestellnummer/Soll/leere „Gezählt"-Spalte für
+  die Nachzählung. A4 hoch, Seitenumbruch je Lagerort. Im Browser öffnen → Strg+P.
+- **Druck-Katalog MIT EAN** `Lager-Katalog-EAN-Druck.html` auf Chris' Desktop:
+  Variante OHNE Bestandsfelder, dafür scannbarer **Strichcode (Code128)** + EAN-
+  Nummer je Position. Quelle = Live-Lager-DB `lagerartikel.json` (Feld `barcode`,
+  249 Artikel, 248 mit EAN) vom Server (`ssh hostpoint`) geholt; Namen per
+  Bestellnummer mit Klartext verknüpft (246/249; 3 Fixanker hart gemappt).
+  Barcodes via pip `python-barcode` (nur lokal) als inline-SVG → kein Internet
+  beim Drucken nötig. Eine Seite pro Lagerort (22).
+- **Bug gefixt:** openpyxl verschluckte beim 2. Speichern die „Bestand"-Spalte im
+  Angebot-Blatt der Klartext-Datei → per Artikelnummer aus Original wiederhergestellt.
+  Merke: nach openpyxl-Save mit `data_only=True` gegenprüfen, dass keine Spalte fehlt.
+  Lagerort-Tippfehler in Chris' Daten (eigene Kategorien): „Beschirftung",
+  „Hackenschraube" — nicht von mir, bei Gelegenheit in der App korrigieren.
+Hinweis: Das ältere `Lager-Abgleich-Zusammenfassung.xlsx` hat weiterhin nur das
+5-Beispiel-Blatt — bei Bedarf dort auf die neue Klartext-Liste verweisen.
+
+**Offen (nach Katalog-Session 2026-12-02):**
+- Klartext-Namen stehen bisher nur in den Excel-/HTML-Dateien, NICHT in der App-DB
+  (`lagerartikel.json`). User gefragt, ob wir die sauberen Namen zurück in die App
+  übernehmen sollen — noch keine Entscheidung.
+- Zwei Druck-Kataloge auf dem Desktop (`Lager-Katalog-Druck.html` mit Soll/Gezählt
+  für Inventur, `Lager-Katalog-EAN-Druck.html` mit Barcodes). User soll entscheiden,
+  ob beide bleiben.
+- Falls ein Strichcode am Regal nicht sauber einliest: `module_width` im Generator
+  erhöhen (aktuell 0.26 mm, Code128).
+- Lagerort-Tippfehler „Beschirftung"/„Hackenschraube" in der App korrigieren.
+
+## Erledigt 2026-12 (PDF-Export + Bestellimport)
+
+- **PDF-Export sichtbar gemacht** (Commit `2378a35`): Die WeasyPrint-PDF-Routen
+  für Auftragsliste + Messpunkte pro Kunde waren vorhanden, aber nirgends
+  verlinkt. Jetzt „📄 PDF herunterladen"-Button auf `auftraege/kunde_liste.html`
+  und `protocols/messpunkte_kunde.html` (Browser-Druck bleibt als Zweitoption).
+  `pdf.auftraege_pro_kunde` koppelt den Offen/Alle-Filter (`?alle=1`).
+- **Lager-Katalog als echtes PDF** (Commit `aed5c72`): `pdf.lager_katalog` +
+  `templates/pdf/lager_katalog.html`, eine Seite pro Lagerort, serverseitig
+  erzeugte Code128-Barcodes als SVG-data-URI via neuem `models/barcodes.py`
+  (`code128_datauri`). **Neue Dependency `python-barcode`** (pure-Python, jetzt
+  auf dem Server — NICHT mehr nur lokal). Button auf `lager/lagerliste.html`.
+  Verifiziert: 34 Seiten, 22 Lagerorte, 250/250 Artikel mit Barcode.
+  WeasyPrint läuft voll auf HostPoint (verifiziert, rendert echte PDFs).
+- **Bestellung importieren** (Commit `3480558`): Gegenstück zum Lieferschein-
+  Import. Würth-Shop-Bestellung („Format Bestellbestätigung") als **openTRANS
+  (XML)** oder **ASCII V4** hochladen → gefundene Lagerartikel als
+  „bestellt/unterwegs" markieren (`bestellt_am` = Bestelldatum). Beim späteren
+  Lieferschein-Wareneingang wird `bestellt` auto aufgehoben + echte Lieferzeit
+  gemessen. Parser `models/bestellung.py`, Routen `lager.bestellung_import` /
+  `lager.bestellung_uebernehmen`, Vorschau `lager/bestellung_import.html`,
+  Upload-Block auf `/lager/lieferscheine`. Match-Regel (empirisch, 4/4): VE =
+  letztes Feld/Token, Artikelnummer = Rest; Lager-`bestellnummer` ohne VE.
+
+**Offen / Ideen aus dieser Session (optional, auf User-Wunsch):**
+- **Bestellliste als PDF** (Zwilling zum Lager-Katalog): `/lager/bestellliste`
+  ist noch reiner Browser-Druck; mit demselben `code128_datauri`-Helfer schnell
+  als Server-PDF baubar. Angeboten, noch offen.
+- **Bestellimport — neue Artikel anlegen:** nicht gefundene Positionen werden
+  derzeit nur angezeigt + übersprungen (bewusst, da ohne Bestand/Lagerort). Auf
+  Wunsch um „neuen Artikel direkt anlegen" erweiterbar.
+- Weitere Lieferanten-/Format-Parser bei Bedarf (Datanorm, UGL, weitere Händler).
 
 ## Erledigt (zur Erinnerung, kann bei Bedarf geloescht werden)
 

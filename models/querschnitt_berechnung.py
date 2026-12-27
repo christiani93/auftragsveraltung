@@ -287,19 +287,24 @@ _T14 = {
     630: (None, None, 1254, 1088, 1151, 1454, 1362),
 }
 
-# 5.2.3 Tabelle 15 — VPE/EPR, Al, 90 °C
-# ACHTUNG: In der Quelle sind die Spalten "Verlegeart E, 2 belastete Leiter" bei
-# diesem (sehr seltenen) Fall unleserlich/widersprüchlich (2-Leiter < 3-Leiter).
-# Daher ist diese eine Spalte bewusst None (-> "nicht hinterlegt"); F/G sowie die
-# E-3-Leiter-Spalte sind verlässlich.
+# 5.2.3 Tabelle 15 — VPE/EPR, Al, 90 °C (IEC 60364-5-52 Tab. B.52.13)
+# ACHTUNG, Spalte "Verlegeart E, 2 belastete Leiter" (Index 0):
+# In der Quelle (NIN-PDF) ist genau diese Spalte ab 50 mm² defekt gedruckt —
+# die Werte sind physikalisch unmöglich (2 belastete Leiter < 3 belastete Leiter,
+# z.B. 50 mm²: 135 < 146; 70: 164 < 187) und 300 mm² zeigt "5433" (Scan-Glitch).
+# Die kleinen Querschnitte 1,5–35 mm² sind dagegen sauber und konsistent (2L ≥ 3L)
+# und daher hier eingetragen. Für ≥50 mm² liess sich kein autoritativer Wert
+# verifizieren (nur ±3 % genaue Rekonstruktion möglich); bewusst None gelassen, um
+# bei der Querschnittswahl keinen zu kleinen (= unsicheren) Leiter auszuwählen.
+# F/G sowie die E-3-Leiter-Spalte stimmen über alle Grössen mit der Norm überein.
 _T15 = {
-    1.5: (None, 24, None, None, None, None, None),
-    4: (None, 32, None, None, None, None, None),
-    6: (None, 42, None, None, None, None, None),
-    10: (None, 58, None, None, None, None, None),
-    16: (None, 77, None, None, None, None, None),
-    25: (None, 97, 121, 103, 107, 138, 122),
-    35: (None, 120, 150, 129, 135, 172, 153),
+    1.5: (28, 24, None, None, None, None, None),
+    4: (38, 32, None, None, None, None, None),
+    6: (49, 42, None, None, None, None, None),
+    10: (67, 58, None, None, None, None, None),
+    16: (91, 77, None, None, None, None, None),
+    25: (108, 97, 121, 103, 107, 138, 122),
+    35: (135, 120, 150, 129, 135, 172, 153),
     50: (None, 146, 184, 159, 165, 210, 188),
     70: (None, 187, 237, 206, 215, 271, 244),
     95: (None, 227, 289, 253, 264, 332, 300),
