@@ -54,7 +54,17 @@ SCHUTZORGAN_TYPEN = {
     "lsb": "LS Char. B",
     "lsc": "LS Char. C",
     "lsd": "LS Char. D",
+    "motorschutz": "Motorschutzschalter",
 }
+
+# Geräteklassen für die thermische Kurzschlussfestigkeit (Bedingung 4):
+#  * Schmelzsicherungen (Sicherung): thermisch massgeblich ist der minimale
+#    Kurzschlussstrom; das Durchlass-I²t ist im Betriebsbereich monoton fallend
+#    mit steigendem Strom -> Worst Case am Auslöse-Grenzstrom.
+#  * LS/Motorschutz (momentane, magnetische Auslösung): oberhalb des magnetischen
+#    Ansprechstroms Abschaltung "momentan" (<= 0,1 s nach IEC 60898/60947).
+SICHERUNGS_TYPEN = {"diazed", "nh"}
+MOMENTAN_TYPEN = {"lsb", "lsc", "lsd", "motorschutz"}
 
 # Erforderlicher Auslösestrom [A], damit das Schutzorgan innert der geforderten
 # Zeit abschaltet. None = Kombination existiert nicht (im Excel "fehler").
@@ -96,20 +106,65 @@ _TABELLE_04S = {
 
 _TYP_INDEX = {"diazed": 0, "nh": 1, "lsb": 2, "lsc": 3, "lsd": 4}
 
+# Motorschutzschalter (MST/MPCB): für die Abschalt-/Kurzschlussbewertung ist nur
+# die magnetische (momentane) Auslösung massgeblich. Schlüssel = oberer Wert des
+# thermischen Einstellbereichs [A] -> magnetischer Auslösestrom [A] (Technik-
+# Tabelle "Auslöseströme von Motorschutzschaltern"). Unabhängig von der
+# geforderten Abschaltzeit, da momentan ausgelöst wird.
+_MOTORSCHUTZ_MAGNETISCH = {
+    0.16: 1.6, 0.25: 2.5, 0.4: 4.0, 0.63: 6.3, 1.0: 12.0, 1.6: 19.0,
+    2.5: 30.0, 4.0: 48.0, 6.3: 75.0, 9.0: 108.0, 12.5: 150.0, 16.0: 192.0,
+    20.0: 240.0, 25.0: 300.0,
+}
+MOTORSCHUTZ_NENNSTROEME = sorted(_MOTORSCHUTZ_MAGNETISCH.keys())
+
 
 def _tabelle(abschaltzeit: float) -> dict:
     return _TABELLE_04S if float(abschaltzeit) <= 0.4 else _TABELLE_5S
 
 
+def _motorschutz_magnetisch(nennstrom) -> Optional[float]:
+    """Magnetischer Auslösestrom [A] zum (oberen) thermischen Einstellwert."""
+    try:
+        n = float(nennstrom)
+    except (TypeError, ValueError):
+        return None
+    # exakter oder nächstgelegener Einstellwert (Dropdown liefert exakte Werte)
+    treffer = min(_MOTORSCHUTZ_MAGNETISCH, key=lambda k: abs(k - n))
+    return _MOTORSCHUTZ_MAGNETISCH[treffer] if abs(treffer - n) < 0.01 else None
+
+
 def nennstroeme(abschaltzeit: float) -> list[int]:
-    """Verfügbare Nennströme [A] für die gewählte Abschaltzeit."""
+    """Verfügbare Nennströme [A] für die gewählte Abschaltzeit (Sicherungen/LS)."""
     return sorted(_tabelle(abschaltzeit).keys())
+
+
+def ist_sicherung(typ: str) -> bool:
+    return normalisiere_typ(typ) in SICHERUNGS_TYPEN
+
+
+def momentan_ausloesestrom(typ: str, nennstrom: float) -> Optional[float]:
+    """Strom [A], ab dem das Schutzorgan "momentan" (magnetisch, <= 0,1 s)
+    auslöst. Für LS = Auslösestrom der 0,4-s-Tabelle (≙ magnetischer
+    Ansprechstrom), für Motorschutz = magnetischer Auslösestrom. None für
+    Sicherungen (keine magnetische Momentauslösung)."""
+    t = normalisiere_typ(typ)
+    if t == "motorschutz":
+        return _motorschutz_magnetisch(nennstrom)
+    if t in ("lsb", "lsc", "lsd"):
+        return erforderlicher_ik(t, nennstrom, 0.4)
+    return None
 
 
 def erforderlicher_ik(typ: str, nennstrom: float, abschaltzeit: float) -> Optional[float]:
     """Erforderlicher Auslösestrom [A] oder None, wenn die Kombination nicht
     existiert (z.B. DIAZED 13 A oder LS über 125 A)."""
-    idx = _TYP_INDEX.get(normalisiere_typ(typ))
+    t = normalisiere_typ(typ)
+    if t == "motorschutz":
+        # Magnetische Auslösung schaltet momentan ab -> derselbe Grenzstrom
+        # erfüllt sowohl 0,4 s als auch 5 s.
+        return _motorschutz_magnetisch(nennstrom)
+    idx = _TYP_INDEX.get(t)
     if idx is None:
         return None
     try:
@@ -131,6 +186,8 @@ def normalisiere_typ(typ: Optional[str]) -> str:
     if not typ:
         return ""
     t = str(typ).strip().lower()
+    if "motor" in t or "mst" in t or "mpcb" in t:
+        return "motorschutz"
     if "diazed" in t or "diaz" in t:
         return "diazed"
     if t.startswith("nh") or "gg" in t or "gl" in t:

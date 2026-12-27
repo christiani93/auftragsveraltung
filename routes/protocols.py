@@ -520,6 +520,7 @@ def _inject_ik_options():
     """Optionen für das IK-Rechner-Modal in den Messpunkt-Zeilen."""
     from models.ik_berechnung import (
         ABSCHALTZEITEN,
+        MOTORSCHUTZ_NENNSTROEME,
         QUERSCHNITTE,
         SCHUTZORGAN_TYPEN,
         SICHERHEITSFAKTOR_DEFAULT,
@@ -531,6 +532,7 @@ def _inject_ik_options():
             "typen": SCHUTZORGAN_TYPEN,
             "abschaltzeiten": ABSCHALTZEITEN,
             "nennstroeme_je_zeit": {str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+            "nennstroeme_motorschutz": MOTORSCHUTZ_NENNSTROEME,
             "sf_default": SICHERHEITSFAKTOR_DEFAULT,
         }
     }

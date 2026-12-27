@@ -150,7 +150,10 @@
     const sicherungInfoEl = form.querySelector(".ik-sicherung-info");
 
     function fuelleNennstrom(keep) {
-      const liste = nennstroemeFuerZeit(abschaltzeitSel.value);
+      // Motorschutz hat eigene Einstellwerte (unabhängig von der Abschaltzeit).
+      const liste = typSel.value === "motorschutz"
+        ? (OPT.nennstroeme_motorschutz || [])
+        : nennstroemeFuerZeit(abschaltzeitSel.value);
       const prev = keep !== undefined ? keep : nennSel.value;
       nennSel.innerHTML =
         '<option value="">—</option>' +
@@ -162,7 +165,7 @@
     }
     abschaltzeitSel.addEventListener("change", () => { fuelleNennstrom(); recalc(); });
     nennSel.addEventListener("change", zeigeSicherungHinweis);
-    typSel.addEventListener("change", zeigeSicherungHinweis);
+    typSel.addEventListener("change", () => { fuelleNennstrom(); zeigeSicherungHinweis(); recalc(); });
     fuelleNennstrom();
 
     let timer = null;
@@ -322,11 +325,13 @@
   }
 
   function prefill(form, werte) {
-    // Abschaltzeit zuerst, damit die Nennstrom-Liste passt
+    // Typ + Abschaltzeit zuerst, damit die Nennstrom-Liste passt (Motorschutz hat
+    // eine eigene Liste, Sicherungen/LS eine je Abschaltzeit).
+    if (werte.typ) setVal(form, "typ", werte.typ);
     if (werte.abschaltzeit) setSelectNumeric(form, "abschaltzeit", werte.abschaltzeit);
     form._fuelleNennstrom(werte.nennstrom);
     Object.keys(werte).forEach((k) => {
-      if (k !== "abschaltzeit" && k !== "nennstrom") setVal(form, k, werte[k]);
+      if (k !== "abschaltzeit" && k !== "nennstrom" && k !== "typ") setVal(form, k, werte[k]);
     });
     if (werte.nennstrom) setVal(form, "nennstrom", werte.nennstrom);
     form._zeigeSicherungHinweis();

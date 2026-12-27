@@ -58,6 +58,10 @@ def pruefe_kurzschlussfestigkeit(
     thermisch übersteht: zulässige Dauer t = (k*S/I)² muss >= abschaltzeit sein.
 
     None, wenn k-Faktor oder Kurzschlussstrom fehlen (nicht bewertbar).
+
+    Einfache Variante (fester Strom + feste Zeit). Für die geräteklassen-
+    abhängige Bewertung in der Leitungsprüfung siehe
+    :func:`pruefe_leiter_kurzschluss`.
     """
     k = k_faktor(isolierung, material, querschnitt)
     querschnitt = float(querschnitt or 0)
@@ -70,3 +74,89 @@ def pruefe_kurzschlussfestigkeit(
         "abschaltzeit": float(abschaltzeit or 0),
         "bestanden": t_zulaessig >= float(abschaltzeit or 0),
     }
+
+
+# Grenzwert der "momentanen" (magnetischen) Auslösung von LS-/Motorschutz-
+# schaltern nach IEC 60898 / 60947: oberhalb des magnetischen Ansprechstroms
+# schalten sie innert höchstens 0,1 s ab. Für den thermischen Nachweis des
+# Leiters wird diese tatsächliche (kurze) Zeit angesetzt statt der vollen
+# Berührungsschutz-Abschaltzeit (0,4 s / 5 s).
+T_MOMENTAN_S = 0.1
+
+
+def pruefe_leiter_kurzschluss(
+    *,
+    isolierung: str,
+    material: str,
+    querschnitt: float,
+    typ: str,
+    ist_sicherung: bool,
+    erforderlich: Optional[float],
+    i_momentan: Optional[float],
+    ik_ende: Optional[float],
+    abschaltzeit: float,
+) -> Optional[dict]:
+    """Thermische Kurzschlussfestigkeit des Leiters, geräteklassen-abhängig.
+
+    Massgeblicher Prüfstrom `I` und Prüfzeit `t`:
+
+    * **Sicherungen (gG — DIAZED/NH):** thermischer Worst Case ist der kleinste
+      Kurzschlussstrom; das Durchlass-I²t fällt im Betriebsbereich monoton mit
+      steigendem Strom. Der ungünstigste Punkt ≥ Auslöse-Grenzstrom ist daher der
+      Auslöse-Grenzstrom selbst (``erforderlich``) bei der geforderten
+      Abschaltzeit. -> ``I = erforderlich``, ``t = abschaltzeit``.
+
+    * **LS/Motorschutz:** liegt der Kurzschlussstrom am Leitungsende über dem
+      magnetischen Ansprechstrom (``i_momentan``), wird momentan (<= 0,1 s)
+      abgeschaltet. -> ``I = ik_ende``, ``t = 0,1 s``. Liegt er darunter (nur
+      thermische Auslösung), konservativ ``t = abschaltzeit``.
+
+    Bestanden, wenn die zulässige Dauer ``t_zul = (k·S/I)²`` >= ``t`` ist.
+    None, wenn nicht bewertbar (k-Faktor/Strom fehlt).
+    """
+    k = k_faktor(isolierung, material, querschnitt)
+    querschnitt = float(querschnitt or 0)
+    if k is None or querschnitt <= 0:
+        return None
+
+    if ist_sicherung:
+        if not erforderlich:
+            return None
+        i_pruef = float(erforderlich)
+        t_pruef = float(abschaltzeit or 0)
+        methode = "sicherung"
+    else:
+        if not ik_ende:
+            return None
+        i_pruef = float(ik_ende)
+        if i_momentan and ik_ende >= float(i_momentan):
+            t_pruef = T_MOMENTAN_S
+            methode = "ls_momentan"
+        else:
+            t_pruef = float(abschaltzeit or 0)
+            methode = "ls_thermisch"
+
+    if i_pruef <= 0 or t_pruef <= 0:
+        return None
+    t_zulaessig = (k * querschnitt / i_pruef) ** 2
+    bestanden = t_zulaessig >= t_pruef
+    ergebnis = {
+        "k": k,
+        "t_zulaessig": round(t_zulaessig, 3),
+        "i_pruef": round(i_pruef, 0),
+        "t_pruef": t_pruef,
+        "methode": methode,
+        # Rückwärtskompatibel: viele Views lesen noch "abschaltzeit"
+        "abschaltzeit": t_pruef,
+        "bestanden": bestanden,
+    }
+    # Hinweis nur im relevanten Grenzfall: momentane LS/Motor-Auslösung, die mit
+    # der konservativen 0,1-s-Annahme NICHT besteht — hier kann der tatsächliche
+    # Hersteller-I²t-Durchlasswert (strombegrenzend) den Leiter noch retten.
+    if methode == "ls_momentan" and not bestanden:
+        ergebnis["warnung"] = (
+            "Mit konservativen 0,1 s gerechnet. Strombegrenzende LS/Motorschutz"
+            "schalter begrenzen die Durchlassenergie stark — für den Grenzfall den "
+            "Hersteller-I²t (Durchlasswert) heranziehen."
+        )
+    return ergebnis

@@ -14,13 +14,25 @@ sind gebaut + deployed (Modul `pruefung`, `models/ik_berechnung.py` +
 `project_ik_rechner` / `project_querschnitt_rechner` / `project_leitung_pruefer`.
 
 Erledigt (2026-12-27):
-- **Leitungs-Check / Rückrechner** (`/rechner/leitung`): konkrete Leitung gegen 3
-  NIN-Bedingungen (Belastbarkeit, Spg.-Abfall, Abschaltung); rechnet nötigen IK-Anfang
-  zurück. Memory `project_leitung_pruefer`.
+- **Leitungs-Check / Rückrechner** (`/rechner/leitung`): konkrete Leitung gegen jetzt
+  **4** NIN-Bedingungen (Belastbarkeit, Spg.-Abfall, Abschaltung, + **Kurzschlussfestigkeit
+  Leiter** therm. NIN 4.3.1 Tab. 2 `t=(k·S/I)²`, Modul `models/kurzschlussfestigkeit.py`);
+  rechnet nötigen IK-Anfang zurück. Memory `project_leitung_pruefer`.
 - **Tab. 3 Verlegeart-Assistent** (`/rechner/verlegeart` + Assistent in Querschnitt-
   Rechner & Leitungs-Check): komplette NIN 5.2.3 Tab. 3 (KZ 1–80) als Lookup, inkl.
   Hohlraum-Fälle (V/De) und E/F-Mehrdeutigkeit. `models/verlegeart_tabelle.py`,
   `static/verlegeart_hilfe.js`. Memory `project_verlegeart_assistent`.
+- **Messprotokoll ↔ Rechner integriert** (Commits bis `ebc5f03`): neue Messpunkt-Felder
+  `laenge_m`, `betriebsstrom_a`, `ist_verteilung`; je Zeile ⚡(IK-Rechner) + ✅(Leitung
+  prüfen) mit Query-Param-Prefill (`/rechner/ik` + `/rechner/leitung`). **IK-Anfang von der
+  Verteilung** (`gemessen_ik_a` via `ik_anfang_fuer_teil`), NICHT vom Ik-Ende der Zeile.
+  Verteilungs-Zeilen setzen Abschaltzeit 5s; Aufbau-Sync übernimmt Ik-Ende→`gemessen_ik_a`.
+  Bugfix: Nennstrom-Dropdown für 5s war leer (String "5" vs. "5.0", jetzt numerisch).
+- **Diazed/NH + Leitertypen-Nachschlage** (`models/sicherungstypen_tabelle.py`,
+  `leitertypen_tabelle.py`): Diazed Kennfarbe-nach-Strom + Baugrössen; NH Farbe-nach-
+  Spannung(!); Tab. 6 ortsveränderliche Leiter. Live-Hinweis in IK-Rechner/Leitungs-Prüfer/
+  Messprotokoll-Modal. Querschnitt-Rechner „IK-Rechner"-Link übernimmt Werte. Memory
+  `reference_sicherungstypen_tabellen`.
 
 Offen:
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:

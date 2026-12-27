@@ -9,6 +9,7 @@ from flask import Blueprint, jsonify, render_template, request
 
 from models.ik_berechnung import (
     ABSCHALTZEITEN,
+    MOTORSCHUTZ_NENNSTROEME,
     QUERSCHNITTE,
     SCHUTZORGAN_TYPEN,
     SICHERHEITSFAKTOR_DEFAULT,
@@ -63,6 +64,7 @@ def ik_rechner():
         schutzorgan_typen=SCHUTZORGAN_TYPEN,
         abschaltzeiten=ABSCHALTZEITEN,
         nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+        nennstroeme_motorschutz=MOTORSCHUTZ_NENNSTROEME,
         sf_default=SICHERHEITSFAKTOR_DEFAULT,
         prefill=prefill,
         sicherungstypen=sicherungstypen_info(),
@@ -177,6 +179,7 @@ def leitung_rechner():
         schutzorgan_typen=SCHUTZORGAN_TYPEN,
         abschaltzeiten=ABSCHALTZEITEN,
         nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+        nennstroeme_motorschutz=MOTORSCHUTZ_NENNSTROEME,
         querschnitte=QUERSCHNITTE,
         sf_default=SICHERHEITSFAKTOR_DEFAULT,
         uv_grenzwert_default=UV_GRENZWERT_DEFAULT,

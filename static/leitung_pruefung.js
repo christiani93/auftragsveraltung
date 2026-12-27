@@ -22,9 +22,13 @@
   }
 
   function fuelleNennstrom() {
+    const typ = form().querySelector('[name="typ"]').value;
     const zeit = form().querySelector('[name="abschaltzeit"]').value;
     const sel = form().querySelector('[name="nennstrom"]');
-    const liste = nennstroemeFuerZeit(zeit);
+    // Motorschutz hat eigene Einstellwerte (unabhängig von der Abschaltzeit).
+    const liste = typ === "motorschutz"
+      ? (OPT.nennstroeme_motorschutz || [])
+      : nennstroemeFuerZeit(zeit);
     const prev = sel.value;
     sel.innerHTML = '<option value="">—</option>' + liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
     if (prev && liste.map(String).includes(String(prev))) sel.value = prev;
@@ -141,10 +145,20 @@
     // 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2)
     let c4 = "";
     if (k) {
+      // Prüfmethode je Geräteklasse erklären (womit t_zulässig verglichen wird)
+      let methText;
+      if (k.methode === "sicherung") {
+        methText = `am Auslöse-Grenzstrom ${fmt(k.i_pruef, 0)} A (Sicherung, Worst Case)`;
+      } else if (k.methode === "ls_momentan") {
+        methText = `momentane Auslösung bei Ik ${fmt(k.i_pruef, 0)} A`;
+      } else {
+        methText = `thermische Auslösung bei Ik ${fmt(k.i_pruef, 0)} A`;
+      }
       c4 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(k.bestanden)} p-2 h-100">
         <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">④ Kurzschlussfestigkeit Leiter</span>${badge(k.bestanden)}</div>
-        <div class="mt-1">Zulässig <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Abschaltzeit ${fmt(k.abschaltzeit, 1)} s</div>
-        <div class="text-muted small">k = ${fmt(k.k, 0)} (4.3.1 Tab. 2)${k.ik_quelle === "mindest_ik_ende" ? " · mit Mindest-Ik (Abschaltbed.) gerechnet" : ""}</div>
+        <div class="mt-1">Leiter hält <strong>${fmt(k.t_zulaessig, 2)} s</strong> ${k.bestanden ? "≥" : "&lt;"} Auslösezeit ${fmt(k.t_pruef, 2)} s</div>
+        <div class="text-muted small">k = ${fmt(k.k, 0)} (4.3.1 Tab. 2) · ${methText}${k.ik_quelle === "mindest_ik_ende" ? " · Mindest-Ik (Abschaltbed.)" : ""}</div>
+        ${k.warnung ? `<div class="text-warning small mt-1">⚠ ${k.warnung}</div>` : ""}
       </div></div>`;
     } else {
       c4 = `<div class="col-12 col-lg-3"><div class="border rounded border-secondary p-2 h-100">
@@ -165,7 +179,7 @@
       fe.querySelectorAll("input,select").forEach((i) => {
         i.addEventListener("input", recalc);
         i.addEventListener("change", () => {
-          if (i.name === "abschaltzeit") fuelleNennstrom();
+          if (i.name === "abschaltzeit" || i.name === "typ") fuelleNennstrom();
           if (i.name === "typ" || i.name === "nennstrom") zeigeSicherungHinweis();
           toggles(); recalc();
         });
@@ -179,6 +193,9 @@
     prefill: function (daten) {
       const fe = form();
       if (!fe || !daten) return;
+      // Typ + Abschaltzeit zuerst, damit die Nennstrom-Liste passt.
+      const typEl = fe.querySelector('[name="typ"]');
+      if (typEl && daten.typ) typEl.value = daten.typ;
       const zeit = fe.querySelector('[name="abschaltzeit"]');
       if (zeit && daten.abschaltzeit) zeit.value = daten.abschaltzeit;
       fuelleNennstrom();
