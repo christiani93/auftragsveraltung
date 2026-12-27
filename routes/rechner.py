@@ -29,6 +29,8 @@ from models.querschnitt_berechnung import (
 )
 from models.leitertypen_tabelle import leitertypen_json
 from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
+from models.motoren_tabelle import motoren_json
+from models.trafo_tabelle import berechne_einspeisung, trafos_json
 from models.sicherungstypen_tabelle import sicherungstypen_info
 from models.verlegeart_tabelle import GRUPPEN as VA_GRUPPEN
 from models.verlegeart_tabelle import gruppierte_liste, tab3_json
@@ -143,6 +145,29 @@ def verlegeart_rechner():
         verlegeart_labels=VERLEGEART_LABEL,
         tab3=tab3_json(),
     )
+
+
+@bp.route("/motoren")
+def motoren_rechner():
+    return render_template("rechner/motoren.html", motoren=motoren_json())
+
+
+@bp.route("/einspeisung")
+def einspeisung_rechner():
+    return render_template("rechner/einspeisung.html", trafos=trafos_json())
+
+
+@bp.route("/einspeisung/api", methods=["POST"])
+def einspeisung_api():
+    d = request.get_json(silent=True) or request.form
+    ergebnis = berechne_einspeisung(
+        kva=_f(d.get("kva")),
+        kabel_laenge=_f(d.get("kabel_laenge")) or 0,
+        kabel_querschnitt=_f(d.get("kabel_querschnitt")) or 0,
+        adern_parallel=int(_f(d.get("adern_parallel")) or 1),
+        material=d.get("material") or "cu",
+    )
+    return jsonify(ergebnis)
 
 
 @bp.route("/querschnitt/api", methods=["POST"])

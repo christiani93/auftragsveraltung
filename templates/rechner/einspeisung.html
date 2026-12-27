@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Einspeisung / Netztrafo{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">🔋 Einspeisung (Netztrafo)</h1>
+<p class="text-muted small mb-3">
+  Kurzschlussstrom am Speisepunkt aus den Richtwerten öl-gekühlter Verteiltransformatoren
+  (SIEMENS/FITformer, 400 V). Optional ein Speisekabel Trafo → Hauptverteilung ergänzen.
+  Das Ergebnis lässt sich als <strong>„IK am Anfang"</strong> in den IK-/Leitungs-Rechner übernehmen.
+</p>
+
+<div class="card card-body">
+  <form id="es-form" onsubmit="return false">
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Trafo-Nennleistung</label>
+        <select name="kva" class="form-select form-select-sm"></select>
+      </div>
+    </div>
+    <div class="fw-semibold small text-muted mt-3 mb-1">Optional: Speisekabel (Trafo → Hauptverteilung)</div>
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Länge [m]</label>
+        <input type="number" step="any" name="kabel_laenge" class="form-control form-control-sm" placeholder="0 = direkt an Klemmen">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Querschnitt je Ader [mm²]</label>
+        <input type="number" step="any" name="kabel_querschnitt" class="form-control form-control-sm" placeholder="z.B. 240">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Adern parallel</label>
+        <input type="number" step="1" min="1" name="adern_parallel" class="form-control form-control-sm" value="1">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Material</label>
+        <select name="material" class="form-select form-select-sm">
+          <option value="cu">Kupfer</option>
+          <option value="al">Aluminium</option>
+        </select>
+      </div>
+    </div>
+  </form>
+  <div id="es-ergebnis" class="mt-3"></div>
+</div>
+
+<details class="mt-3">
+  <summary class="small text-primary" style="cursor:pointer">📋 Gesamttabelle Verteiltransformatoren (29.14)</summary>
+  <div class="table-responsive mt-2">
+    <table class="table table-sm table-bordered small align-middle" id="es-tabelle"></table>
+  </div>
+</details>
+
+<div class="mt-3 text-muted small">
+  <strong>Hinweis:</strong> I<sub>k3</sub> = U / (√3·Z) am Trafo-Klemmbrett (dreipolig).
+  Der einpolige I<sub>k1</sub> (L-PE/L-N) wird als „IK am Anfang" weitergegeben, da der
+  IK-/Leitungs-Rechner die Schleife L-PE/L-N rechnet. Reaktanzbelag Kabel ≈ 0,08 mΩ/m.
+</div>
+
+<script>
+  window.ES_TRAFOS = {{ trafos | tojson }};
+  const IK_URL = "{{ url_for('rechner.ik_rechner') }}";
+  const LEITUNG_URL = "{{ url_for('rechner.leitung_rechner') }}";
+</script>
+<script src="{{ url_for('static', filename='einspeisung.js') }}"></script>
+{% endblock %}
