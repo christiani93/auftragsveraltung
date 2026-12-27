@@ -168,6 +168,10 @@ def pruefe_leitung(
         "typ_label": ik.SCHUTZORGAN_TYPEN.get(typ_key, ""),
         "abschaltzeit": abschaltzeit,
         "erforderlich": erforderlich,
+        # Bei Motorschutz: gewählter (nächstgrösserer) Einstellwert zum Motor-In.
+        "motorschutz_einstellwert": (
+            ik.motorschutz_einstellwert(In) if typ_key == "motorschutz" and In else None
+        ),
         "sicherheitsfaktor": sf,
         "startwert_bekannt": startwert_bekannt,
         "ik_ende": res.get("ik_ende"),

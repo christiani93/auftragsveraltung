@@ -1,20 +1,40 @@
-/* Leitertyp-Nachschlage-Assistent (NIN 5.2.1 Tab. 6 — ortsveränderliche Leiter
-   aus Litzen). Zeigt zu einem gewählten Leitungstyp das Bauartkurzzeichen (SEV
-   vor Cenelec) + max. Betriebstemperatur und kann daraus (wenn eindeutig) die
-   Isolierstoff-Klasse (PVC/VPE) im Rechner übernehmen. Erwartet window.LEITERTYPEN. */
+/* Leitertyp-Nachschlage-Assistent (NIN 5.2.1):
+   - Tab. 5 — ortsfest verlegte Leiter (fest verlegte Installations-/Energiekabel,
+     Aderleitungen) -> window.LEITERTYPEN_ORTSFEST
+   - Tab. 6 — ortsveränderliche Leiter aus Litzen (Schnüre/Schlauchleitungen)
+     -> window.LEITERTYPEN
+   Zeigt zu einem gewählten Leitungstyp das Bauartkurzzeichen (CH/SEV · Cenelec)
+   + Nennspannung + max. Betriebstemperatur und kann daraus (wenn eindeutig) die
+   Isolierstoff-Klasse (PVC/VPE) im Rechner übernehmen. */
 (function () {
   "use strict";
-  const TYPEN = window.LEITERTYPEN || [];
   const ISOLIERUNG_LABEL = { pvc: "PVC (70 °C)", vpe: "VPE/EPR (90 °C)" };
+
+  // Kombinierte Liste beider Tabellen; `_gruppe` steuert die Optgroup-Zuordnung.
+  const ALLE = []
+    .concat((window.LEITERTYPEN_ORTSFEST || []).map((t) => ({ ...t, _gruppe: "ortsfest" })))
+    .concat((window.LEITERTYPEN || []).map((t) => ({ ...t, _gruppe: "ortsver" })));
+
+  function optionHtml(t, i) {
+    const kennzeichen = t.sev || t.cenelec || "";
+    return `<option value="${i}">${kennzeichen ? kennzeichen + " — " : ""}${t.name}</option>`;
+  }
 
   function typSelect() {
     const sel = document.createElement("select");
     sel.className = "form-select form-select-sm";
-    sel.innerHTML = '<option value="">— Leitungstyp wählen (Tab. 6) —</option>' +
-      TYPEN.map((t, i) => {
-        const kennzeichen = t.sev || t.cenelec || "";
-        return `<option value="${i}">${kennzeichen ? kennzeichen + " — " : ""}${t.name}</option>`;
-      }).join("");
+    const ortsfest = ALLE.map((t, i) => [t, i]).filter(([t]) => t._gruppe === "ortsfest");
+    const ortsver = ALLE.map((t, i) => [t, i]).filter(([t]) => t._gruppe === "ortsver");
+    let html = '<option value="">— Leitungstyp wählen —</option>';
+    if (ortsfest.length) {
+      html += '<optgroup label="Tab. 5 — ortsfest verlegt (fest installiert)">' +
+        ortsfest.map(([t, i]) => optionHtml(t, i)).join("") + "</optgroup>";
+    }
+    if (ortsver.length) {
+      html += '<optgroup label="Tab. 6 — ortsveränderlich (Schnüre/Schlauchleitungen)">' +
+        ortsver.map(([t, i]) => optionHtml(t, i)).join("") + "</optgroup>";
+    }
+    sel.innerHTML = html;
     return sel;
   }
 
@@ -34,7 +54,7 @@
     sel.addEventListener("change", () => {
       info.innerHTML = "";
       if (sel.value === "") return;
-      const t = TYPEN[Number(sel.value)];
+      const t = ALLE[Number(sel.value)];
       const kennzeichen = [t.sev, t.cenelec].filter(Boolean).join(" · Cenelec ");
       let html = `<div><strong>Bauartkurzzeichen:</strong> ${kennzeichen || "–"}</div>`;
       html += `<div><strong>Nennspannung U₀/U:</strong> ${t.u || "–"} V · <strong>Max. Temp. im Betrieb:</strong> ${t.max_temp_betrieb} °C</div>`;

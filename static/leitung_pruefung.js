@@ -21,17 +21,37 @@
     return key ? map[key] : [];
   }
 
+  // Nennstrom-Feld aufbauen. Sicherungen/LS: strikte Auswahl aus der Tabelle.
+  // Motorschutz: freie Eingabe des MOTOR-Nennstroms (Datalist = Einstellwerte als
+  // Vorschlag), gerechnet wird mit dem nächstgrösseren Einstellwert.
   function fuelleNennstrom() {
     const typ = form().querySelector('[name="typ"]').value;
     const zeit = form().querySelector('[name="abschaltzeit"]').value;
-    const sel = form().querySelector('[name="nennstrom"]');
-    // Motorschutz hat eigene Einstellwerte (unabhängig von der Abschaltzeit).
-    const liste = typ === "motorschutz"
-      ? (OPT.nennstroeme_motorschutz || [])
-      : nennstroemeFuerZeit(zeit);
-    const prev = sel.value;
-    sel.innerHTML = '<option value="">—</option>' + liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
-    if (prev && liste.map(String).includes(String(prev))) sel.value = prev;
+    const wrap = document.getElementById("lt-nennstrom-wrap");
+    const label = document.getElementById("lt-nennstrom-label");
+    const prevEl = form().querySelector('[name="nennstrom"]');
+    const prev = prevEl ? prevEl.value : "";
+    if (typ === "motorschutz") {
+      const liste = OPT.nennstroeme_motorschutz || [];
+      wrap.innerHTML =
+        '<input type="number" step="any" min="0" name="nennstrom" list="lt-ms-liste" class="form-control form-control-sm" placeholder="z.B. 18">' +
+        '<datalist id="lt-ms-liste">' + liste.map((a) => `<option value="${a}">`).join("") + "</datalist>" +
+        '<div class="form-text">Motor-Nennstrom → gerechnet mit nächstgrösserem Einstellwert.</div>';
+      if (label) label.textContent = "Motor-Nennstrom In [A]";
+    } else {
+      const liste = nennstroemeFuerZeit(zeit);
+      wrap.innerHTML = '<select name="nennstrom" class="form-select form-select-sm"><option value="">—</option>' +
+        liste.map((a) => `<option value="${a}">${a} A</option>`).join("") + "</select>";
+      if (label) label.textContent = "Nennstrom In [A]";
+    }
+    const neu = form().querySelector('[name="nennstrom"]');
+    if (prev && neu) {
+      if (neu.tagName === "SELECT") {
+        if (Array.from(neu.options).some((o) => String(o.value) === String(prev))) neu.value = prev;
+      } else {
+        neu.value = prev;
+      }
+    }
   }
 
   // Diazed/NH-Kennfarbe + Baugrösse zum gewählten Schutzorgan-Typ + Nennstrom
@@ -137,9 +157,12 @@
     } else {
       a_inner = `<div class="text-muted small mt-1">${a.hinweis || "Schutzorgan/Nennstrom wählen."}</div>`;
     }
+    const msNote = a.motorschutz_einstellwert
+      ? `<div class="text-muted small mt-1">Motorschutz-Einstellwert ${fmt(a.motorschutz_einstellwert, 2)} A (≥ Motor ${fmt(e.nennstrom, 1)} A) → magn. Auslösung ${fmt(a.erforderlich, 0)} A</div>`
+      : "";
     let c3 = `<div class="col-12 col-lg-3"><div class="border rounded ${cardCls(a.startwert_bekannt ? a.bestanden : null)} p-2 h-100">
       <div class="d-flex justify-content-between align-items-center"><span class="fw-semibold small">③ Abschaltbedingung</span>${badge(a.startwert_bekannt ? a.bestanden : null)}</div>
-      ${a_inner}
+      ${a_inner}${msNote}
     </div></div>`;
 
     // 4) Kurzschlussfestigkeit Leiter (thermisch, 4.3.1 Tab. 2)
@@ -176,13 +199,14 @@
       const fe = form();
       if (!fe) return;
       fuelleNennstrom();
-      fe.querySelectorAll("input,select").forEach((i) => {
-        i.addEventListener("input", recalc);
-        i.addEventListener("change", () => {
-          if (i.name === "abschaltzeit" || i.name === "typ") fuelleNennstrom();
-          if (i.name === "typ" || i.name === "nennstrom") zeigeSicherungHinweis();
-          toggles(); recalc();
-        });
+      // Event-Delegation: das Nennstrom-Feld wird je nach Typ neu aufgebaut
+      // (Select ↔ freies Input bei Motorschutz), daher nicht pro Element binden.
+      fe.addEventListener("input", recalc);
+      fe.addEventListener("change", (ev) => {
+        const name = ev.target && ev.target.name;
+        if (name === "abschaltzeit" || name === "typ") fuelleNennstrom();
+        if (name === "typ" || name === "nennstrom") zeigeSicherungHinweis();
+        toggles(); recalc();
       });
       toggles();
       zeigeSicherungHinweis();

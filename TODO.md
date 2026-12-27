@@ -46,8 +46,34 @@ Erledigt (2026-12-27):
   den Ik durch die Hierarchie (Wurzel=Trafo, sonst Upstream reduziert um eigene Zuleitung,
   Felder `leitung_laenge_m`/`leitung_material`). Effektiv = gemessen vor gerechnet
   (Fallback beidseitig); Aufbau zeigt Quelle + Abweichung Δ. Memory `project_motoren_einspeisung`.
+- **Nennstrom + eigene Trafo-Nenndaten** (Commit `4860d63`): Einspeisung zeigt I_N;
+  optional S_N/u_K/P_Cu/U-sek (Typenschild) für genaue Z_T/R_T/X_T statt Tabelle
+  (`trafo_kva_eigen`/`trafo_uk_prozent`/`trafo_pcu_w`/`trafo_u_sekundaer`). Reproduziert
+  die Tabelle exakt. Plus Zuleitungs-Feld `leitung_adern_parallel` am Anlagenteil.
+- **Parallele Adern in den Rechnern** (Commit `6a04567`): Feld „Adern parallel" in
+  IK-Rechner + Leitung-prüfen (`adern_parallel`): Einzelader-Querschnitt eintragen,
+  R/Schleife ÷ n, Belastbarkeit × n, Thermik mit Gesamtquerschnitt. Anlagenteil-Prefill
+  reicht `leitung_adern_parallel`/`leitung_material` an die Rechner-Links durch. SW v12.
+  Memory `project_ik_rechner`.
+- **Aufgaben-Seite „Fehlende Schemas / Legenden"** (Commit `b2ea176`): Route
+  `installations.dokumentation_offen` (`/anlagen/dokumentation-offen`), Link im Kunden-Nav.
+  Listet Verteilungen ohne `schema`/`legende` in `teil["anhang"]`. Memory `project_auftragsverwaltung`.
+- **Tab. 5 ortsfest verlegte Leiter — Isolierungs-Nachschlag** (SW v13):
+  `models/leitertypen_ortsfest_tabelle.py` (22 Zeilen: PVC-Aderleitung/Installations-/
+  Energiekabel, FE0…, H07Z, PV-Kabel) parallel zu Tab. 6. Betriebstemp → Isolierung
+  (70 °C=PVC, 90 °C=VPE, 120 °C=None). Nachschlage-Assistent (`leitertyp_hilfe.js`) zeigt
+  jetzt BEIDE Tabellen als Optgroups in Querschnitt-Rechner + Leitung-prüfen.
+  Bauartkurzzeichen aus fotografierter Tabelle — bei Zweifel gegen NIN prüfen.
+- **Motorschutzschalter: freie Motor-Nennstrom-Eingabe** (SW v13): Bei Typ „Motorschutz"
+  wird das Nennstrom-Feld zur freien Eingabe (statt fixem Dropdown); gerechnet wird mit
+  dem **nächstgrösseren Einstellwert** (`motorschutz_einstellwert` in `ik_berechnung.py`,
+  Kleinster ≥ Motor-In). Einstellwert wird im Ergebnis angezeigt. IK-Rechner + Leitung-
+  prüfen + Messpunkt-Modal. Motor-In > 25 A → kein Motorschutzschalter (None).
 
 Offen:
+- **Querschnitt-Rechner (Dimensionieren) — parallele Leiter**: bewusst NOCH NICHT gebaut
+  (NIN hat Sonderregeln für parallele Leiter beim Dimensionieren). IK-Rechner + Leitung-
+  prüfen können parallele Adern bereits; User angeboten, offen ob auch im Querschnitt-Rechner.
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
   Teilweise erledigt (2026-12-27). Scharfer Screenshot bestätigt: die Quelle (NIN-PDF)
   druckt diese Spalte AB 50 mm² selbst fehlerhaft (2L < 3L, physikalisch unmöglich;

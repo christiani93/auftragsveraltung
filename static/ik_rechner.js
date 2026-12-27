@@ -11,6 +11,10 @@
     sf_default: 0.66,
   };
 
+  // Laufende Nummer für eindeutige Datalist-IDs (das Formular kann mehrfach
+  // existieren — Standalone-Seite + je Messpunkt-Modal).
+  let instanzZaehler = 0;
+
   function el(html) {
     const t = document.createElement("template");
     t.innerHTML = html.trim();
@@ -112,8 +116,8 @@
             <select name="typ" class="form-select form-select-sm">${tOpts}</select>
           </div>
           <div class="col-6 col-md-3">
-            <label class="form-label small mb-0">Nennstrom [A]</label>
-            <select name="nennstrom" class="form-select form-select-sm"><option value="">—</option></select>
+            <label class="form-label small mb-0 ik-nennstrom-label">Nennstrom [A]</label>
+            <div class="ik-nennstrom-wrap"><select name="nennstrom" class="form-select form-select-sm"><option value="">—</option></select></div>
           </div>
           <div class="col-6 col-md-3">
             <label class="form-label small mb-0">Abschaltzeit</label>
@@ -148,28 +152,38 @@
       </div>
     `);
 
-    const nennSel = form.querySelector('[name="nennstrom"]');
     const typSel = form.querySelector('[name="typ"]');
     const abschaltzeitSel = form.querySelector('[name="abschaltzeit"]');
     const sicherungInfoEl = form.querySelector(".ik-sicherung-info");
+    const nennWrap = form.querySelector(".ik-nennstrom-wrap");
+    const nennLabel = form.querySelector(".ik-nennstrom-label");
+    const nennListeId = "ik-ms-liste-" + (++instanzZaehler);
+    function nennEl() { return form.querySelector('[name="nennstrom"]'); }
 
+    // Sicherungen/LS: strikte Auswahl aus der Auslöse-Tabelle. Motorschutz: freie
+    // Eingabe des MOTOR-Nennstroms (Datalist = Einstellwerte als Vorschlag),
+    // gerechnet wird mit dem nächstgrösseren Einstellwert.
     function fuelleNennstrom(keep) {
-      // Motorschutz hat eigene Einstellwerte (unabhängig von der Abschaltzeit).
-      const liste = typSel.value === "motorschutz"
-        ? (OPT.nennstroeme_motorschutz || [])
-        : nennstroemeFuerZeit(abschaltzeitSel.value);
-      const prev = keep !== undefined ? keep : nennSel.value;
-      nennSel.innerHTML =
-        '<option value="">—</option>' +
-        liste.map((a) => `<option value="${a}">${a} A</option>`).join("");
-      if (prev && liste.map(String).includes(String(prev))) nennSel.value = prev;
+      const prev = keep !== undefined ? keep : (nennEl() ? nennEl().value : "");
+      if (typSel.value === "motorschutz") {
+        const liste = OPT.nennstroeme_motorschutz || [];
+        nennWrap.innerHTML =
+          `<input type="number" step="any" min="0" name="nennstrom" list="${nennListeId}" class="form-control form-control-sm" placeholder="z.B. 18">` +
+          `<datalist id="${nennListeId}">` + liste.map((a) => `<option value="${a}">`).join("") + "</datalist>";
+        if (nennLabel) nennLabel.textContent = "Motor-Nennstrom [A]";
+        if (prev) nennEl().value = prev;
+      } else {
+        const liste = nennstroemeFuerZeit(abschaltzeitSel.value);
+        nennWrap.innerHTML =
+          '<select name="nennstrom" class="form-select form-select-sm"><option value="">—</option>' +
+          liste.map((a) => `<option value="${a}">${a} A</option>`).join("") + "</select>";
+        if (nennLabel) nennLabel.textContent = "Nennstrom [A]";
+        if (prev && liste.map(String).includes(String(prev))) nennEl().value = prev;
+      }
     }
     function zeigeSicherungHinweis() {
-      sicherungInfoEl.textContent = sicherungHinweis(typSel.value, nennSel.value);
+      sicherungInfoEl.textContent = sicherungHinweis(typSel.value, nennEl() ? nennEl().value : "");
     }
-    abschaltzeitSel.addEventListener("change", () => { fuelleNennstrom(); recalc(); });
-    nennSel.addEventListener("change", zeigeSicherungHinweis);
-    typSel.addEventListener("change", () => { fuelleNennstrom(); zeigeSicherungHinweis(); recalc(); });
     fuelleNennstrom();
 
     let timer = null;
@@ -195,11 +209,19 @@
         .catch(() => {});
     }
 
-    form.querySelectorAll("input,select").forEach((i) => {
+    // Event-Delegation: das Nennstrom-Feld wird je nach Typ neu aufgebaut
+    // (Select ↔ freies Input bei Motorschutz), daher nicht pro Element binden.
+    form.addEventListener("input", (ev) => {
       // Das Rückrechner-Feld speist NICHT die Vorwärtsberechnung.
-      if (i.name === "ik_ende_mess") return;
-      i.addEventListener("input", recalc);
-      i.addEventListener("change", recalc);
+      if (ev.target && ev.target.name === "ik_ende_mess") return;
+      recalc();
+    });
+    form.addEventListener("change", (ev) => {
+      const name = ev.target && ev.target.name;
+      if (name === "ik_ende_mess") return;
+      if (name === "abschaltzeit" || name === "typ") fuelleNennstrom();
+      if (name === "typ" || name === "nennstrom") zeigeSicherungHinweis();
+      recalc();
     });
 
     // ---- Länge-Rückrechner (aus gemessenem Ik-Ende) -------------------------
@@ -293,6 +315,7 @@
             <div class="text-muted small">Erforderlich</div>
             <div class="fs-5 fw-bold">${fmt(d.erforderlich, 0)} ${d.erforderlich != null ? "A" : ""}</div>
             ${d.erforderlich_ik_ende != null ? `<div class="text-muted small">IK Ende ≥ ${fmt(d.erforderlich_ik_ende, 0)} A</div>` : ""}
+            ${d.eingang.motorschutz_einstellwert ? `<div class="text-muted small">Einstellwert ${fmt(d.eingang.motorschutz_einstellwert, 2)} A (≥ Motor ${fmt(d.eingang.nennstrom, 1)} A)</div>` : ""}
           </div>
         </div>
         <div class="col-6 col-lg-3">

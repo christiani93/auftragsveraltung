@@ -123,15 +123,25 @@ def _tabelle(abschaltzeit: float) -> dict:
     return _TABELLE_04S if float(abschaltzeit) <= 0.4 else _TABELLE_5S
 
 
-def _motorschutz_magnetisch(nennstrom) -> Optional[float]:
-    """Magnetischer Auslösestrom [A] zum (oberen) thermischen Einstellwert."""
+def motorschutz_einstellwert(nennstrom) -> Optional[float]:
+    """Gewählter Motorschutz-Einstellwert [A] zu einem Motor-Nennstrom.
+
+    Der Motorschutzschalter wird auf den Motor-Nennstrom eingestellt; gibt es
+    keinen exakten Einstellwert in der Reihe, wählt man das nächstgrössere Gerät
+    (kleinster Einstellwert >= Motor-Nennstrom). None, wenn der Motor-Nennstrom
+    über dem grössten Einstellwert liegt (kein passender Motorschutzschalter)."""
     try:
         n = float(nennstrom)
     except (TypeError, ValueError):
         return None
-    # exakter oder nächstgelegener Einstellwert (Dropdown liefert exakte Werte)
-    treffer = min(_MOTORSCHUTZ_MAGNETISCH, key=lambda k: abs(k - n))
-    return _MOTORSCHUTZ_MAGNETISCH[treffer] if abs(treffer - n) < 0.01 else None
+    groesser = [k for k in MOTORSCHUTZ_NENNSTROEME if k >= n - 1e-9]
+    return min(groesser) if groesser else None
+
+
+def _motorschutz_magnetisch(nennstrom) -> Optional[float]:
+    """Magnetischer Auslösestrom [A] zum nächstgrösseren thermischen Einstellwert."""
+    einstellwert = motorschutz_einstellwert(nennstrom)
+    return _MOTORSCHUTZ_MAGNETISCH.get(einstellwert) if einstellwert is not None else None
 
 
 def nennstroeme(abschaltzeit: float) -> list[int]:
@@ -374,6 +384,12 @@ def berechne(
             "sicherheitsfaktor": sf,
             "material": str(material).lower(),
             "adern_parallel": n_parallel,
+            # Bei Motorschutz: gewählter (nächstgrösserer) Einstellwert zum Motor-
+            # Nennstrom; sonst None.
+            "motorschutz_einstellwert": (
+                motorschutz_einstellwert(nennstrom)
+                if normalisiere_typ(typ) == "motorschutz" and nennstrom else None
+            ),
         },
         "rs_anfang": rs0,
         "r_leiter": r_leiter,

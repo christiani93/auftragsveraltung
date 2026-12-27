@@ -28,6 +28,7 @@ from models.querschnitt_berechnung import (
     bestimme_querschnitt,
 )
 from models.leitertypen_tabelle import leitertypen_json
+from models.leitertypen_ortsfest_tabelle import leitertypen_ortsfest_json
 from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
 from models.motoren_tabelle import motoren_json
 from models.trafo_tabelle import berechne_einspeisung, trafos_json
@@ -136,6 +137,7 @@ def querschnitt_rechner():
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
         leitertypen=leitertypen_json(),
+        leitertypen_ortsfest=leitertypen_ortsfest_json(),
     )
 
 
@@ -220,6 +222,7 @@ def leitung_rechner():
         tab3=tab3_json(),
         va_gruppen=VA_GRUPPEN,
         leitertypen=leitertypen_json(),
+        leitertypen_ortsfest=leitertypen_ortsfest_json(),
         sicherungstypen=sicherungstypen_info(),
         prefill=prefill,
     )
