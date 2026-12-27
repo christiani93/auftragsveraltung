@@ -114,10 +114,15 @@ def messprotokoll_einzeln(protokoll_id: str):
     geraete = [g for g in geraete if g]
     auftrag = auftraege.get(p.get("auftrag_id")) if p.get("auftrag_id") else None
 
+    # Felder, die im PDF nicht gebraucht werden (bleiben in der Browser-Ansicht
+    # und im Editor erhalten) — spart Platz in der breiten Messpunkt-Tabelle.
+    pdf_ausgeblendet = {"ist_verteilung", "laenge_m", "betriebsstrom_a"}
+    pdf_felder = [f for f in MESSPUNKT_FELDER if f["name"] not in pdf_ausgeblendet]
+
     html = render_template(
         "pdf/messprotokoll.html",
         protokoll=p, anlage=anlage, kunde=kunde, geraete=geraete, auftrag=auftrag,
-        messpunkt_felder=MESSPUNKT_FELDER,
+        messpunkt_felder=pdf_felder,
         erstellt_am=date.today().isoformat(),
     )
     return _render_pdf(html, f"Messprotokoll_{protokoll_id}_{p.get('datum', '')}.pdf")
