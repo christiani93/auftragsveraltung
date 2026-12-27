@@ -126,6 +126,10 @@ def _form_to_teil(form) -> dict:
         "trafo_adern_parallel": form.get("trafo_adern_parallel", "").strip() or None,
         # Technische Daten — für Messprotokoll-Vorausfüllung
         "kabel": form.get("kabel", "").strip(),
+        # Zuleitung dieses Teils — für die Berechnung des Ik an diesem Punkt
+        # (vorgelagerter Ik, reduziert um diese Leitung).
+        "leitung_laenge_m": form.get("leitung_laenge_m", "").strip() or None,
+        "leitung_material": form.get("leitung_material", "").strip() or None,
         "sicherungsnr": form.get("sicherungsnr", "").strip(),
         "sicherungstyp": form.get("sicherungstyp", "").strip(),
         "charakteristik": form.get("charakteristik", "").strip(),

@@ -38,6 +38,8 @@ from typing import Any, Dict, List, Optional
 
 from .storage import JsonStore
 from .trafo_tabelle import berechne_einspeisung
+from .ik_berechnung import berechne as _ik_berechne
+from .ik_berechnung import parse_querschnitt as _parse_querschnitt
 
 
 # ----- Repositories -----------------------------------------------------------
@@ -1491,6 +1493,24 @@ def wurzel_ik_a(teil: Optional[Dict[str, Any]]) -> Optional[float]:
     return trafo_ik_a(teil)
 
 
+def ik_durch_leitung(teil: Dict[str, Any], ik_anfang: Optional[float]) -> Optional[float]:
+    """Berechneter Kurzschlussstrom am Ende der Zuleitung dieses Anlagenteils:
+    der vorgelagerte Ik, reduziert um den Widerstand der eigenen Leitung
+    (Querschnitt aus `kabel`, Länge `leitung_laenge_m`, Material `leitung_material`).
+    Ohne Leitungsdaten wird der vorgelagerte Wert unverändert durchgereicht."""
+    if ik_anfang is None:
+        return None
+    qs = _parse_querschnitt(teil.get("kabel")) if teil.get("kabel") else None
+    laenge = _to_float(teil.get("leitung_laenge_m"))
+    if not qs or not laenge:
+        return ik_anfang
+    r = _ik_berechne(
+        laenge=laenge, querschnitt=qs, ik_anfang=ik_anfang,
+        material=teil.get("leitung_material") or "cu",
+    )
+    return r.get("ik_ende") or ik_anfang
+
+
 def baue_aufbau_baum(anlage_id: str) -> List[Dict[str, Any]]:
     """Baut die Aufbau-Hierarchie aller Anlagenteile einer Anlage als Forest.
 
@@ -1582,29 +1602,54 @@ def baue_aufbau_baum(anlage_id: str) -> List[Dict[str, Any]]:
             return eigen_kw
         return summe
 
-    def _ikmax(node: Dict[str, Any], geerbt: Optional[Dict[str, Any]]) -> None:
+    def _ikmax(
+        node: Dict[str, Any],
+        upstream_ik: Optional[float],
+        upstream_teil: Optional[Dict[str, Any]],
+    ) -> None:
+        """Bestimmt je Knoten den gemessenen UND den gerechneten Ik und wählt den
+        massgeblichen (effektiven): gemessen hat Vorrang, fehlt er, wird der
+        gerechnete genutzt — und umgekehrt (Fallback, wenn einer fehlt).
+
+        Gerechnet = an der Wurzel aus der Trafo-Einspeisung (falls hinterlegt),
+        sonst der vorgelagerte effektive Ik, reduziert um die eigene Zuleitung.
+        """
         teil = node["teil"]
-        eigen_gemessen = _to_float(teil.get("gemessen_ik_a"))
-        eigen_ik = eigen_gemessen if eigen_gemessen is not None else trafo_ik_a(teil)
-        node["ikmax_aus_trafo"] = eigen_gemessen is None and eigen_ik is not None
-        if eigen_ik is not None:
-            node["effektiver_ikmax_a"] = eigen_ik
-            node["ikmax_geerbt_von"] = None
-            quelle_fuer_kinder = node
-        elif geerbt is not None:
-            node["effektiver_ikmax_a"] = wurzel_ik_a(geerbt["teil"])
-            node["ikmax_geerbt_von"] = geerbt["teil"]
-            quelle_fuer_kinder = geerbt
+        gemessen = _to_float(teil.get("gemessen_ik_a"))
+        if upstream_ik is None:
+            gerechnet = trafo_ik_a(teil)          # Wurzel: aus Trafo
+            basis_teil = None
         else:
-            node["effektiver_ikmax_a"] = None
-            node["ikmax_geerbt_von"] = None
-            quelle_fuer_kinder = None
+            gerechnet = ik_durch_leitung(teil, upstream_ik)  # ab Vorverteilung
+            basis_teil = upstream_teil
+
+        effektiv = gemessen if gemessen is not None else gerechnet
+
+        node["gemessen_ik_a_wert"] = gemessen
+        node["berechneter_ik_a"] = gerechnet
+        node["effektiver_ikmax_a"] = effektiv
+        node["ik_quelle"] = (
+            "gemessen" if gemessen is not None
+            else "gerechnet" if gerechnet is not None
+            else None
+        )
+        node["ikmax_aus_trafo"] = node["ik_quelle"] == "gerechnet" and upstream_ik is None
+        # Basis des gerechneten Werts (Vorverteilung); None an der Wurzel/Trafo.
+        node["ikmax_basis_teil"] = basis_teil if node["ik_quelle"] == "gerechnet" else None
+        # Bisheriger Name für Templates (geerbt von …) beibehalten:
+        node["ikmax_geerbt_von"] = basis_teil if (gemessen is None and gerechnet is not None and basis_teil) else None
+        # Plausibilität: Abweichung gemessen ↔ gerechnet, wenn beide vorliegen.
+        if gemessen is not None and gerechnet:
+            node["ik_abweichung_prozent"] = (gemessen - gerechnet) / gerechnet * 100.0
+        else:
+            node["ik_abweichung_prozent"] = None
+
         for child in node["children"]:
-            _ikmax(child, quelle_fuer_kinder)
+            _ikmax(child, effektiv, teil)
 
     for root in roots:
         _last_und_beitrag(root)
-        _ikmax(root, None)
+        _ikmax(root, None, None)
 
     return roots
 

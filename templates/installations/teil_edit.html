@@ -143,6 +143,19 @@
       <label class="form-label">Sicherungstyp (LS / NH etc.)</label>
       <input type="text" name="sicherungstyp" class="form-control" value="{{ teil.sicherungstyp or '' }}" placeholder="z.B. LS B16 / FI-LS">
     </div>
+    <div class="col-md-3">
+      <label class="form-label">Zuleitung Länge [m]</label>
+      <input type="text" inputmode="decimal" name="leitung_laenge_m" class="form-control"
+             value="{{ teil.leitung_laenge_m or '' }}" placeholder="für Ik-Berechnung">
+      <small class="text-muted">Mit Querschnitt (aus Kabel) wird der gerechnete Ik an diesem Punkt bestimmt.</small>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Zuleitung Material</label>
+      <select name="leitung_material" class="form-select">
+        <option value="cu" {% if (teil.leitung_material or 'cu') == 'cu' %}selected{% endif %}>Kupfer</option>
+        <option value="al" {% if teil.leitung_material == 'al' %}selected{% endif %}>Aluminium</option>
+      </select>
+    </div>
     <div class="col-md-2">
       <label class="form-label">Charakteristik</label>
       <input type="text" name="charakteristik" class="form-control" list="charakteristik-optionen" value="{{ teil.charakteristik or '' }}" placeholder="B / C / D">

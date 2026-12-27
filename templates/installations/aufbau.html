@@ -28,7 +28,7 @@
         weitergegeben — mehr kann physikalisch nicht durch die Vorsicherung fliessen. Die reale
         Überlast wird am Knoten selbst trotzdem angezeigt.</li>
     <li><strong>Gleichzeitigkeit</strong>: Eigene Last ÷ Summe nachgelagert — Verhältnis der erfassten eigenen Last (z.B. Vorsicherung) zur Summe der nachgelagerten Lasten. Nur wenn beide Werte vorhanden.</li>
-    <li><strong>IKmax</strong>: Eigener gemessener Kurzschlussstrom, aus einem hinterlegten Netztrafo berechnet, oder geerbt von der nächsten Verteilung weiter oben.</li>
+    <li><strong>IKmax</strong>: Massgeblicher Kurzschlussstrom je Punkt — <em>gemessen</em> hat Vorrang, sonst <em>gerechnet</em> (an der Wurzel aus dem Netztrafo, sonst der vorgelagerte Ik reduziert um die eigene Zuleitung). Liegen beide vor, wird die Abweichung (Δ) angezeigt.</li>
   </ul>
 </div>
 
@@ -112,10 +112,20 @@
     <td class="text-end">
       {% if node.effektiver_ikmax_a is not none %}
         {{ '%.0f'|format(node.effektiver_ikmax_a) }} A
-        {% if node.ikmax_geerbt_von %}
-          <div class="text-muted small">geerbt von {{ node.ikmax_geerbt_von.bezeichnung }}</div>
+        {% if node.ik_quelle == 'gemessen' %}
+          <span class="badge bg-success">gemessen</span>
         {% elif node.ikmax_aus_trafo %}
-          <div class="text-muted small">🔋 aus Trafo {{ node.teil.trafo_kva }} kVA (berechnet)</div>
+          <div class="text-muted small">🔋 gerechnet · Trafo {{ node.teil.trafo_kva }}{% if node.teil.trafo_anzahl and node.teil.trafo_anzahl|int > 1 %}×{{ node.teil.trafo_anzahl }}{% endif %} kVA</div>
+        {% elif node.ik_quelle == 'gerechnet' %}
+          <div class="text-muted small">gerechnet{% if node.ikmax_basis_teil %} ab {{ node.ikmax_basis_teil.bezeichnung }}{% endif %}</div>
+        {% endif %}
+        {% if node.gemessen_ik_a_wert is not none and node.berechneter_ik_a %}
+          <div class="small text-muted">
+            Messung {{ '%.0f'|format(node.gemessen_ik_a_wert) }} A · Rechnung {{ '%.0f'|format(node.berechneter_ik_a) }} A
+            {% if node.ik_abweichung_prozent is not none %}
+              <span class="badge {{ 'bg-danger' if node.ik_abweichung_prozent|abs > 30 else 'bg-secondary' }}">Δ {{ '%+.0f'|format(node.ik_abweichung_prozent) }} %</span>
+            {% endif %}
+          </div>
         {% endif %}
       {% else %}
         <span class="text-muted">—</span>
