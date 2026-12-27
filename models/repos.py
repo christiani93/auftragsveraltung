@@ -286,6 +286,9 @@ MESSPUNKT_FELDER = [
     {"name": "bemerkung",      "label": "Bemerkung",              "input": "text", "gruppe": "Unterschrift", "width": "150"},
     {"name": "kontrolliert",   "label": "Kontrolliert?",          "input": "io",   "gruppe": "Kontrolle",    "width": "90"},
     {"name": "kontrolliert_am","label": "Kontrolliert am",        "input": "text", "gruppe": "Kontrolle",    "placeholder": "tt.mm.jjjj", "width": "100"},
+    {"name": "verlegeart",     "label": "Verlegeart",             "input": "text", "gruppe": "Leitung",      "placeholder": "z.B. B2", "width": "80"},
+    {"name": "isolierung",     "label": "Isolierung",             "input": "text", "gruppe": "Leitung",      "placeholder": "z.B. PVC", "width": "80"},
+    {"name": "material",       "label": "Material",               "input": "text", "gruppe": "Leitung",      "placeholder": "z.B. Cu", "width": "80"},
 ]
 
 # Für Messpunkte-Übersicht (Kundenansicht): nur die wichtigsten Spalten für Druck/PDF.

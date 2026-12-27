@@ -582,8 +582,11 @@
     const container = document.getElementById("leitung-eingabe-container");
     const getVal = (name) => { const e = container.querySelector(`[name="leitung_${name}"]`); return (e ? e.value : "").trim(); };
 
-    // Nur existierende Messpunkt-Felder in die Zeile übernehmen
+    // Messpunkt-Felder in die Zeile übernehmen
     const setzenZeile = (fieldName, val) => { const e = tr.querySelector(`[name="messpunkt_${fieldName}"]`); if (e && val) e.value = val; };
+    setzenZeile("verlegeart", getVal("verlegeart"));
+    setzenZeile("isolierung", getVal("isolierung"));
+    setzenZeile("material", getVal("material"));
     setzenZeile("betriebsstrom_a", getVal("betriebsstrom"));
     setzenZeile("laenge_m", getVal("laenge"));
     setzenZeile("kabel", getVal("querschnitt"));  // Querschnitt in Kabel-Feld schreiben
