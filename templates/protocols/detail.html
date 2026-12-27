@@ -46,7 +46,20 @@
 
 <div class="card card-body mb-3 protokoll-meta">
   <div class="row g-2">
-    {% if auftrag %}
+    {% if verwandte_auftraege %}
+    <div class="col-12 no-print">
+      <span class="text-muted small">Aufträge mit dieser Verteilung:</span>
+      <ul class="mb-0 ps-3">
+        {% for a in verwandte_auftraege %}
+        <li>
+          <a href="{{ url_for('auftraege.detail', auftrag_id=a.id) }}">{{ a.titel }}</a>
+          <span class="text-muted small">({{ a.erteilungsdatum }}{% if a.erteilt_von %}, erteilt von {{ a.erteilt_von }}{% endif %})</span>
+          {% if a.id == protokoll.auftrag_id %}<span class="badge bg-light text-dark border">Protokoll erstellt aus</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% elif auftrag %}
     <div class="col-12 no-print">
       <span class="text-muted small">Zugehöriger Auftrag:</span>
       <a href="{{ url_for('auftraege.detail', auftrag_id=auftrag.id) }}">{{ auftrag.titel }}</a>

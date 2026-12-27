@@ -17,6 +17,7 @@ from models.repos import (
     anlagenteile,
     anlagenteile_fuer_anlage,
     anlagenteile_mit_anhang,
+    auftraege_fuer_anlagenteil,
     ik_anfang_fuer_teil,
     messpunkte_gruppiert_fuer_kunde,
     auftraege,
@@ -463,12 +464,16 @@ def detail(protokoll_id: str):
     geraete = [g for g in geraete if g]
     auftrag = auftraege.get(p.get("auftrag_id")) if p.get("auftrag_id") else None
     anlagenteil = anlagenteile.get(p.get("anlagenteil_id")) if p.get("anlagenteil_id") else None
+    # Alle Auftraege, die diese Verteilung verwenden (nicht nur der, aus dem das
+    # Protokoll erstellt wurde) — z.B. zusaetzlich erfasstes Energiemonitoring.
+    verwandte_auftraege = auftraege_fuer_anlagenteil(p["anlagenteil_id"]) if p.get("anlagenteil_id") else []
+    verwandte_auftraege.sort(key=lambda a: a.get("erteilungsdatum") or "", reverse=True)
     dokumentierte_teile = anlagenteile_mit_anhang(anlage["id"]) if anlage else []
     ik_anfang_verteilung = ik_anfang_fuer_teil(p.get("anlagenteil_id"))
     return render_template(
         "protocols/detail.html",
         protokoll=p, anlage=anlage, kunde=kunde, geraete=geraete, auftrag=auftrag,
-        anlagenteil=anlagenteil,
+        anlagenteil=anlagenteil, verwandte_auftraege=verwandte_auftraege,
         messpunkt_felder=MESSPUNKT_FELDER,
         dokumentierte_teile=dokumentierte_teile,
         ik_anfang_verteilung=ik_anfang_verteilung,
