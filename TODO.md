@@ -40,6 +40,12 @@ Erledigt (2026-12-27):
   etc.; `trafo_ik_a`/`wurzel_ik_a` in repos; gemessen hat Vorrang; fliesst als IKmax in
   `ik_anfang_fuer_teil`; Aufbau zeigt „aus Trafo"). Plus **Panel „Rechner & Nachschlagewerke"**
   auf der Anlagenteil-Edit-Seite, vorbefüllt mit Ik-Anfang/Betriebsstrom/Querschnitt des Teils.
+- **Parallele Trafos** (Commit `c4ffe9a`): `trafo_anzahl` (z.B. Deligno 2× 630 kVA) →
+  Z_T/m, Ik an der Sammelschiene ×m; im Einspeisungs-Rechner + am Anlagenteil.
+- **Gemessener ↔ gerechneter Ik je Aufbau-Knoten** (Commit `0ad369f`): `_ikmax` rechnet
+  den Ik durch die Hierarchie (Wurzel=Trafo, sonst Upstream reduziert um eigene Zuleitung,
+  Felder `leitung_laenge_m`/`leitung_material`). Effektiv = gemessen vor gerechnet
+  (Fallback beidseitig); Aufbau zeigt Quelle + Abweichung Δ. Memory `project_motoren_einspeisung`.
 
 Offen:
 - **Tab. 15 (VPE/Al, E/F/G) — Spalte "Verlegeart E, 2 belastete Leiter"**:
