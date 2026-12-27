@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Leitung prüfen (Rückrechner){% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">✅ Leitung prüfen</h1>
+<p class="text-muted small mb-3">
+  Umgekehrter Weg zum Querschnitt-Rechner: du gibst eine <strong>konkrete Leitung</strong> vor
+  (Querschnitt, Länge, Schutzorgan) und erhältst die Bewertung aller drei NIN-Bedingungen —
+  Überlastschutz (Belastbarkeit inkl. Faktoren), Spannungsabfall und Abschaltbedingung.
+  Beispiel: 1,5 mm² über 20 m mit LS C16.
+</p>
+
+<div class="card card-body">
+  <form id="lt-form" onsubmit="return false">
+
+    <div class="fw-semibold small text-muted mb-1">Leitung</div>
+    <div class="row g-2 mb-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Querschnitt [mm²]</label>
+        <input list="lt-qs" name="querschnitt" class="form-control form-control-sm" placeholder="z.B. 1.5">
+        <datalist id="lt-qs">{% for q in querschnitte %}<option value="{{ q }}">{% endfor %}</datalist>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Länge [m]</label>
+        <input type="number" step="any" name="laenge" class="form-control form-control-sm" placeholder="z.B. 20">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Material</label>
+        <select name="material" class="form-select form-select-sm">
+          {% for key, label in materialien.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Belastete Leiter</label>
+        <select name="leiter" class="form-select form-select-sm">
+          <option value="2">2 (1-phasig)</option>
+          <option value="3" selected>3 (3-phasig)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="fw-semibold small text-muted mb-1">Schutzorgan</div>
+    <div class="row g-2 mb-2">
+      <div class="col-6 col-md-4">
+        <label class="form-label small mb-0">Typ</label>
+        <select name="typ" class="form-select form-select-sm">
+          <option value="">— Schutzorgan —</option>
+          {% for key, label in schutzorgan_typen.items() %}<option value="{{ key }}" {% if key == 'lsc' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label small mb-0">Nennstrom In [A]</label>
+        <select name="nennstrom" class="form-select form-select-sm"><option value="">—</option></select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label class="form-label small mb-0">Abschaltzeit</label>
+        <select name="abschaltzeit" class="form-select form-select-sm">
+          {% for z in abschaltzeiten %}<option value="{{ z }}">{{ z }} s</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="fw-semibold small text-muted mb-1">Belastbarkeits-Faktoren</div>
+    <div class="row g-2 mb-2">
+      <div class="col-12 col-md-5">
+        <label class="form-label small mb-0">Verlegeart</label>
+        <select name="verlegeart" class="form-select form-select-sm">
+          {% for key, label in verlegeart_optionen %}<option value="{{ key }}" {% if key == 'B2' %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small mb-0">Isolierung</label>
+        <select name="isolierung" class="form-select form-select-sm">
+          {% for key, label in isolierungen.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-0" id="lt-temp-label">Umgeb. [°C]</label>
+        <input type="number" step="any" name="umgebungstemp" class="form-control form-control-sm" value="30">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small mb-0">Gehäuft</label>
+        <input type="number" step="1" min="1" name="anzahl_kreise" class="form-control form-control-sm" value="1">
+      </div>
+    </div>
+
+    <details class="mb-1">
+      <summary class="small text-muted">Optional: Abschaltbedingung, Spannungsabfall, Reserve</summary>
+      <div class="row g-2 mt-1">
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0">IK am Anfang [A]</label>
+          <input type="number" step="any" name="ik_anfang" class="form-control form-control-sm" placeholder="Speisepunkt">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0">oder Rs Anfang [Ω]</label>
+          <input type="number" step="any" name="rs_anfang" class="form-control form-control-sm">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0">Betriebsstrom [A]</label>
+          <input type="number" step="any" name="betriebsstrom" class="form-control form-control-sm" placeholder="leer = In">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0">ΔU-Grenzwert [%]</label>
+          <input type="number" step="any" name="uv_grenzwert" class="form-control form-control-sm" value="{{ uv_grenzwert_default }}">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-0">Sicherheitsfaktor</label>
+          <input type="number" step="any" name="sicherheitsfaktor" class="form-control form-control-sm" value="{{ sf_default }}">
+        </div>
+      </div>
+    </details>
+  </form>
+  <div id="lt-ergebnis" class="mt-3"></div>
+</div>
+
+<div class="mt-3 text-muted small">
+  <strong>Hinweis:</strong> Ohne „IK am Anfang" kann die Abschaltbedingung nicht absolut
+  bewertet werden — der Rechner gibt dann den <em>nötigen</em> IK am Speisepunkt an.
+  Den IK am Anfang misst du am Verteiler oder entnimmst ihn dem vorgelagerten
+  <a href="{{ url_for('rechner.ik_rechner') }}">⚡ IK-Rechner</a>. Zum Dimensionieren statt
+  Prüfen: <a href="{{ url_for('rechner.querschnitt_rechner') }}">🔌 Querschnitt-Rechner</a>.
+</div>
+
+<script>
+  window.LT_OPTIONS = {
+    verlegeart_nur_3l: {{ verlegeart_nur_3l | tojson }},
+    nennstroeme_je_zeit: {{ nennstroeme_je_zeit | tojson }}
+  };
+</script>
+<script src="{{ url_for('static', filename='leitung_pruefung.js') }}"></script>
+<script>LTRechner.init();</script>
+{% endblock %}

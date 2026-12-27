@@ -25,6 +25,7 @@ from models.querschnitt_berechnung import (
     VERLEGEART_OPTIONEN,
     bestimme_querschnitt,
 )
+from models.leitung_pruefung import UV_GRENZWERT_DEFAULT, pruefe_leitung
 
 bp = Blueprint("rechner", __name__)
 
@@ -107,5 +108,49 @@ def querschnitt_api():
         verlegeart=d.get("verlegeart") or "B2",
         umgebungstemp=_f(d.get("umgebungstemp")) if _f(d.get("umgebungstemp")) is not None else 30.0,
         anzahl_kreise=int(_f(d.get("anzahl_kreise")) or 1),
+    )
+    return jsonify(ergebnis)
+
+
+@bp.route("/leitung")
+def leitung_rechner():
+    return render_template(
+        "rechner/leitung.html",
+        verlegeart_optionen=[(k, VERLEGEART_LABEL[k]) for k in VERLEGEART_OPTIONEN],
+        verlegeart_nur_3l=sorted(VERLEGEART_NUR_3L),
+        isolierungen=ISOLIERUNGEN,
+        materialien=MATERIALIEN,
+        schutzorgan_typen=SCHUTZORGAN_TYPEN,
+        abschaltzeiten=ABSCHALTZEITEN,
+        nennstroeme_je_zeit={str(z): nennstroeme(z) for z in ABSCHALTZEITEN},
+        querschnitte=QUERSCHNITTE,
+        sf_default=SICHERHEITSFAKTOR_DEFAULT,
+        uv_grenzwert_default=UV_GRENZWERT_DEFAULT,
+    )
+
+
+@bp.route("/leitung/api", methods=["POST"])
+def leitung_api():
+    d = request.get_json(silent=True) or request.form
+    querschnitt = _f(d.get("querschnitt"))
+    if querschnitt is None and d.get("kabel"):
+        querschnitt = parse_querschnitt(d.get("kabel"))
+    ergebnis = pruefe_leitung(
+        querschnitt=querschnitt or 0,
+        laenge=_f(d.get("laenge")) or 0,
+        typ=d.get("typ") or d.get("sicherungstyp") or "",
+        nennstrom=_f(d.get("nennstrom")),
+        isolierung=d.get("isolierung") or "pvc",
+        material=d.get("material") or "cu",
+        verlegeart=d.get("verlegeart") or "B2",
+        leiter=int(_f(d.get("leiter")) or 3),
+        umgebungstemp=_f(d.get("umgebungstemp")) if _f(d.get("umgebungstemp")) is not None else 30.0,
+        anzahl_kreise=int(_f(d.get("anzahl_kreise")) or 1),
+        abschaltzeit=_f(d.get("abschaltzeit")) or 0.4,
+        betriebsstrom=_f(d.get("betriebsstrom")),
+        ik_anfang=_f(d.get("ik_anfang")),
+        rs_anfang=_f(d.get("rs_anfang")),
+        sicherheitsfaktor=_f(d.get("sicherheitsfaktor")) or SICHERHEITSFAKTOR_DEFAULT,
+        uv_grenzwert=_f(d.get("uv_grenzwert")) or UV_GRENZWERT_DEFAULT,
     )
     return jsonify(ergebnis)
