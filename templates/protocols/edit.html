@@ -324,12 +324,15 @@
   }
 
   // Schutzorgan-Typ aus 'LS/NH etc.' + 'Char.' zusammensetzen (für IK-Rechner + Leitungs-Prüfer)
+  // FI-LS (RCBO) vor dem reinen LS-Fallback prüfen — "FI-LS" enthält selbst "ls".
   function schutzorganTypAusZeile(tr) {
     const typRoh = (zeilenFeld(tr, "sicherungstyp") + " " + zeilenFeld(tr, "charakteristik")).trim();
     const tl = typRoh.toLowerCase();
     if (tl.includes("diaz")) return "diazed";
     if (tl.includes("nh") || tl.includes("gg") || tl.includes("gl")) return "nh";
     const m = tl.match(/\b([bcd])\b/);
+    const istFiLs = tl.includes("rcbo") || (tl.includes("fi") && tl.includes("ls"));
+    if (istFiLs) return "fils" + (m ? m[1] : "c");
     if (m) return "ls" + m[1];
     if (tl.includes("ls")) return "lsc";
     return "";
@@ -414,6 +417,8 @@
       abschaltzeit: abschaltzeitAusZeile(tr),
       // gemessenes Ik-Ende der Zeile -> Länge-Rückrechner vorbelegen
       ik_ende_mess: zeilenFeld(tr, "ik_ende_a"),
+      // FI-Ansprechstrom aus z.B. "30mA" extrahieren (nur relevant bei FI-LS)
+      fi_ma: (zeilenFeld(tr, "fi_typ_ma").match(/(\d+(?:[.,]\d+)?)/) || [])[1] || "",
     });
     // Kabel-Freitext -> Querschnitt-Feld vorbelegen (über die API-Antwort unnötig, aber sichtbar)
     const qs = ikForm.querySelector('[name="querschnitt"]');
@@ -974,12 +979,14 @@
     }
 
     const typSel = ikForm.querySelector('[name="typ"]');
+    const typKey = typSel ? typSel.value : "";
     const typLabel = typSel && typSel.selectedIndex > 0 ? typSel.options[typSel.selectedIndex].text : "";
     if (typLabel) {
-      // 'LS Char. C' -> sicherungstyp 'LS', charakteristik 'C'; 'NH gG/gL'/'DIAZED träge' -> sicherungstyp
+      // 'LS Char. C'/'FI-LS Char. C' -> sicherungstyp 'LS'/'FI-LS', charakteristik 'C';
+      // 'NH gG/gL'/'DIAZED träge' -> sicherungstyp
       const m = typLabel.match(/Char\.\s*([BCD])/i);
       if (m) {
-        zeilenFeldSetzenWennLeer(tr, "sicherungstyp", "LS");
+        zeilenFeldSetzenWennLeer(tr, "sicherungstyp", typKey.indexOf("fils") === 0 ? "FI-LS" : "LS");
         zeilenFeldSetzenWennLeer(tr, "charakteristik", m[1]);
       } else {
         zeilenFeldSetzenWennLeer(tr, "sicherungstyp", typLabel);
@@ -989,6 +996,12 @@
     // Länge + Betriebsstrom aktiv übernehmen (im Modal evtl. angepasst)
     zeilenFeldSetzen(tr, "laenge_m", g("laenge"));
     zeilenFeldSetzen(tr, "betriebsstrom_a", g("betriebsstrom"));
+    // FI-LS: Ansprechstrom (I∆n) ins Messprotokoll übernehmen — nur die Zahl
+    // ersetzen, einen evtl. von Hand eingetragenen FI-Typ (z.B. "Typ A") davor behalten.
+    if (typKey.indexOf("fils") === 0 && g("fi_ma")) {
+      const bisher = zeilenFeld(tr, "fi_typ_ma").replace(/\d+(?:[.,]\d+)?\s*ma/i, "").trim().replace(/,\s*$/, "");
+      zeilenFeldSetzen(tr, "fi_typ_ma", (bisher ? bisher + " " : "") + g("fi_ma") + "mA");
+    }
     // Berechnetes Ik am Ende in die Zeile schreiben (gerundet auf ganze Ampere)
     const erg = ikForm._letztesErgebnis;
     if (erg && erg.ik_ende != null) zeilenFeldSetzen(tr, "ik_ende_a", Math.round(erg.ik_ende));

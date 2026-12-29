@@ -48,12 +48,19 @@ QUERSCHNITTE = [1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240]
 ABSCHALTZEITEN = [0.4, 5.0]
 
 # Schutzorgan-Typen (Tabellen-Spalten). Reihenfolge = Anzeige-Reihenfolge.
+# FI-LS (RCBO) schaltet bei Kurzschluss über denselben magnetischen Auslöser wie
+# ein reiner LS gleicher Charakteristik -- der FI-Teil ist nur für den Fehler-
+# strom zuständig und daher für IK/Kurzschlussfestigkeit irrelevant. FI-LS teilt
+# sich deshalb bewusst die Tabellen-Spalte (Index) des gleichnamigen LS.
 SCHUTZORGAN_TYPEN = {
     "diazed": "DIAZED träge",
     "nh": "NH gG/gL",
     "lsb": "LS Char. B",
     "lsc": "LS Char. C",
     "lsd": "LS Char. D",
+    "filsb": "FI-LS Char. B",
+    "filsc": "FI-LS Char. C",
+    "filsd": "FI-LS Char. D",
     "motorschutz": "Motorschutzschalter",
 }
 
@@ -61,10 +68,11 @@ SCHUTZORGAN_TYPEN = {
 #  * Schmelzsicherungen (Sicherung): thermisch massgeblich ist der minimale
 #    Kurzschlussstrom; das Durchlass-I²t ist im Betriebsbereich monoton fallend
 #    mit steigendem Strom -> Worst Case am Auslöse-Grenzstrom.
-#  * LS/Motorschutz (momentane, magnetische Auslösung): oberhalb des magnetischen
-#    Ansprechstroms Abschaltung "momentan" (<= 0,1 s nach IEC 60898/60947).
+#  * LS/FI-LS/Motorschutz (momentane, magnetische Auslösung): oberhalb des
+#    magnetischen Ansprechstroms Abschaltung "momentan" (<= 0,1 s nach IEC
+#    60898/60947).
 SICHERUNGS_TYPEN = {"diazed", "nh"}
-MOMENTAN_TYPEN = {"lsb", "lsc", "lsd", "motorschutz"}
+MOMENTAN_TYPEN = {"lsb", "lsc", "lsd", "filsb", "filsc", "filsd", "motorschutz"}
 
 # Erforderlicher Auslösestrom [A], damit das Schutzorgan innert der geforderten
 # Zeit abschaltet. None = Kombination existiert nicht (im Excel "fehler").
@@ -104,7 +112,8 @@ _TABELLE_04S = {
     63: (510, 622, 315, 630, 1260),
 }
 
-_TYP_INDEX = {"diazed": 0, "nh": 1, "lsb": 2, "lsc": 3, "lsd": 4}
+# FI-LS teilt sich die Spalte des gleichnamigen LS (siehe SCHUTZORGAN_TYPEN oben).
+_TYP_INDEX = {"diazed": 0, "nh": 1, "lsb": 2, "lsc": 3, "lsd": 4, "filsb": 2, "filsc": 3, "filsd": 4}
 
 # Motorschutzschalter (MST/MPCB): für die Abschalt-/Kurzschlussbewertung ist nur
 # die magnetische (momentane) Auslösung massgeblich. Schlüssel = oberer Wert des
@@ -161,7 +170,7 @@ def momentan_ausloesestrom(typ: str, nennstrom: float) -> Optional[float]:
     t = normalisiere_typ(typ)
     if t == "motorschutz":
         return _motorschutz_magnetisch(nennstrom)
-    if t in ("lsb", "lsc", "lsd"):
+    if t in MOMENTAN_TYPEN:
         return erforderlicher_ik(t, nennstrom, 0.4)
     return None
 
@@ -207,6 +216,9 @@ def normalisiere_typ(typ: Optional[str]) -> str:
         return t
     # Charakteristik aus dem Text ziehen (B/C/D)
     m = re.search(r"\b([bcd])\b", t) or re.search(r"(?:ls|char|charakteristik)[^a-z]*([bcd])", t)
+    # FI-LS/RCBO vor dem reinen LS-Fallback prüfen ("FI-LS" enthält selbst "ls").
+    if "rcbo" in t or ("fi" in t and "ls" in t):
+        return "fils" + (m.group(1) if m else "c")  # ohne Charakteristik -> C annehmen
     if m:
         return "ls" + m.group(1)
     if "ls" in t:

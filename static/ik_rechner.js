@@ -127,6 +127,11 @@
             <label class="form-label small mb-0">Sicherheitsfaktor</label>
             <input type="number" step="any" name="sicherheitsfaktor" class="form-control form-control-sm" value="${OPT.sf_default}">
           </div>
+          <div class="col-6 col-md-3 ik-fi-wrap" style="display:none;">
+            <label class="form-label small mb-0">FI Ansprechstrom I∆n [mA]</label>
+            <input list="ik-fi-ma" name="fi_ma" class="form-control form-control-sm" placeholder="z.B. 30">
+            <datalist id="ik-fi-ma"><option value="10"><option value="30"><option value="100"><option value="300"><option value="500"></datalist>
+          </div>
           <div class="col-12">
             <div class="form-text ik-sicherung-info"></div>
           </div>
@@ -155,6 +160,7 @@
     const typSel = form.querySelector('[name="typ"]');
     const abschaltzeitSel = form.querySelector('[name="abschaltzeit"]');
     const sicherungInfoEl = form.querySelector(".ik-sicherung-info");
+    const fiWrap = form.querySelector(".ik-fi-wrap");
     const nennWrap = form.querySelector(".ik-nennstrom-wrap");
     const nennLabel = form.querySelector(".ik-nennstrom-label");
     const nennListeId = "ik-ms-liste-" + (++instanzZaehler);
@@ -183,6 +189,7 @@
     }
     function zeigeSicherungHinweis() {
       sicherungInfoEl.textContent = sicherungHinweis(typSel.value, nennEl() ? nennEl().value : "");
+      fiWrap.style.display = typSel.value.indexOf("fils") === 0 ? "" : "none";
     }
     fuelleNennstrom();
 
