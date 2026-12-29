@@ -61,6 +61,24 @@
           </ul>
         </li>
         {% endif %}
+        {% if current_user.darf_modul('verteilungswechsel') %}
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Verteilungswechsel</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{{ url_for('verteilungswechsel.liste') }}">🔁 Übersicht</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('verteilungswechsel.neu') }}">+ Neuer Verteilungswechsel</a></li>
+            {% if current_user.darf_modul('pruefung') %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.ik_rechner') }}">⚡ IK-/Spannungsabfall-Rechner</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.querschnitt_rechner') }}">🔌 Querschnitt-Rechner (NIN)</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.leitung_rechner') }}">✅ Leitung prüfen (Rückrechner)</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.verlegeart_rechner') }}">🧭 Verlegeart bestimmen (Tab. 3)</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.motoren_rechner') }}">⚙️ Motoren-Richtwerte</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('rechner.einspeisung_rechner') }}">🔋 Einspeisung (Netztrafo)</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        {% endif %}
         {% if current_user.darf_modul('vermietung') %}<li class="nav-item"><a class="nav-link" href="{{ url_for('vermietung.liste') }}">Verleih</a></li>{% endif %}
         {% if current_user.darf_modul('lager') %}
         <li class="nav-item dropdown">

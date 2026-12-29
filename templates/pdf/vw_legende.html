@@ -1,0 +1,33 @@
+{% extends "pdf/_pdf_base.html" %}
+{% block title %}Legende – {{ session.bezeichnung }}{% endblock %}
+{% block footer_left %}Legende – {{ session.bezeichnung }}{% endblock %}
+{% block heading %}Legende – {{ session.bezeichnung }}{% endblock %}
+{% block subheading %}{% if kunde %}{{ kunde.name }} · {% endif %}alte → neue Bezeichnung mit Beschreibung{% endblock %}
+
+{% block content %}
+{% if not gruppen %}
+<p><em>Noch keine Erfassungen vorhanden.</em></p>
+{% else %}
+<table style="font-size: 9pt;">
+  <colgroup>
+    <col style="width: 90pt;">
+    <col style="width: 70pt;">
+    <col>
+  </colgroup>
+  <thead>
+    <tr><th>Neue Bezeichnung</th><th>Alte Bezeichnung</th><th>Beschreibung</th></tr>
+  </thead>
+  <tbody>
+    {% for neu, eintraege in gruppen %}
+      {% for e in eintraege %}
+      <tr>
+        <td>{% if loop.first %}<strong>{{ neu }}</strong>{% endif %}</td>
+        <td>{{ e.alt }}</td>
+        <td>{{ e.beschreibung }}</td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

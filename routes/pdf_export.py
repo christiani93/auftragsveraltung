@@ -19,6 +19,9 @@ from models.repos import (
     messgeraete,
     messprotokolle,
     messpunkte_gruppiert_fuer_kunde,
+    verteilungswechsel,
+    vw_legende,
+    vw_protokoll,
     zeitbuchungen_fuer_auftrag,
     zeitsumme_h,
 )
@@ -152,3 +155,33 @@ def lager_katalog():
         erstellt_am=date.today().isoformat(),
     )
     return _render_pdf(html, f"Lager-Katalog_{date.today().isoformat()}.pdf")
+
+
+@bp.route("/verteilungswechsel/<session_id>/legende")
+def vw_legende_pdf(session_id: str):
+    session = verteilungswechsel.get(session_id)
+    if not session:
+        abort(404)
+    kunde = kunden.get(session["kunde_id"]) if session.get("kunde_id") else None
+    html = render_template(
+        "pdf/vw_legende.html",
+        session=session, kunde=kunde, gruppen=vw_legende(session),
+        erstellt_am=date.today().isoformat(),
+    )
+    safe_name = session["bezeichnung"].replace(" ", "_").replace("/", "_")
+    return _render_pdf(html, f"Legende_{safe_name}_{date.today().isoformat()}.pdf")
+
+
+@bp.route("/verteilungswechsel/<session_id>/protokoll")
+def vw_protokoll_pdf(session_id: str):
+    session = verteilungswechsel.get(session_id)
+    if not session:
+        abort(404)
+    kunde = kunden.get(session["kunde_id"]) if session.get("kunde_id") else None
+    html = render_template(
+        "pdf/vw_protokoll.html",
+        session=session, kunde=kunde, rows=vw_protokoll(session),
+        erstellt_am=date.today().isoformat(),
+    )
+    safe_name = session["bezeichnung"].replace(" ", "_").replace("/", "_")
+    return _render_pdf(html, f"Ik-Werte_{safe_name}_{date.today().isoformat()}.pdf")

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ session.bezeichnung }} – Verteilungswechsel{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">🔁 {{ session.bezeichnung }}</h1>
+    {% if kunde %}<div class="text-muted">{{ kunde.name }}</div>{% endif %}
+    {% if session.notizen %}<div class="text-muted small">{{ session.notizen }}</div>{% endif %}
+  </div>
+  <a href="{{ url_for('verteilungswechsel.liste') }}" class="btn btn-outline-secondary btn-sm">← Übersicht</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <a href="{{ url_for('verteilungswechsel.rundgang', session_id=session.id) }}" class="btn btn-primary w-100 py-3">
+      🚶 Rundgang<br><small class="fw-normal">{{ (session.erfassungen or [])|length }} Erfassungen bisher</small>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('verteilungswechsel.legende', session_id=session.id) }}" class="btn btn-outline-primary w-100 py-3">
+      📋 Legende<br><small class="fw-normal">für Schema/Beschriftung</small>
+    </a>
+  </div>
+  <div class="col-md-4">
+    <a href="{{ url_for('verteilungswechsel.protokoll', session_id=session.id) }}" class="btn btn-outline-primary w-100 py-3">
+      ⚡ Ik-Werte fürs Messprotokoll<br><small class="fw-normal">kleinster Wert je Sicherung</small>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card card-body h-100">
+      <h2 class="h5">Zuordnung hinzufügen</h2>
+      <form method="post" action="{{ url_for('verteilungswechsel.mapping_hinzufuegen', session_id=session.id) }}" class="row g-2 align-items-end">
+        <div class="col">
+          <label class="form-label small">Alte Bezeichnung</label>
+          <input type="text" name="alt" class="form-control" placeholder="z.B. F3" required>
+        </div>
+        <div class="col">
+          <label class="form-label small">Neue Bezeichnung</label>
+          <input type="text" name="neu" class="form-control" placeholder="z.B. Q1.3" required>
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="btn btn-outline-primary">+ Hinzufügen</button>
+        </div>
+      </form>
+
+      <hr>
+      <h2 class="h6">Mehrere auf einmal importieren</h2>
+      <form method="post" action="{{ url_for('verteilungswechsel.mapping_import', session_id=session.id) }}">
+        <textarea name="text" class="form-control mb-2" rows="5" placeholder="F1; Q1.1&#10;F2; Q1.2&#10;F3; Q1.3"></textarea>
+        <small class="text-muted d-block mb-2">Eine Zuordnung pro Zeile, getrennt mit <code>;</code>, Komma, Tab oder <code>-&gt;</code>: alte Bezeichnung, dann neue.</small>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Importieren</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card card-body h-100">
+      <h2 class="h5">Mapping ({{ (session.mapping or [])|length }})</h2>
+      {% if not session.mapping %}
+      <p class="text-muted">Noch keine Zuordnungen erfasst.</p>
+      {% else %}
+      <div style="max-height: 420px; overflow-y: auto;">
+        <table class="table table-sm">
+          <thead><tr><th>Alt</th><th>Neu</th><th></th></tr></thead>
+          <tbody>
+            {% for m in session.mapping|sort(attribute="alt") %}
+            <tr>
+              <td>{{ m.alt }}</td>
+              <td>{{ m.neu }}</td>
+              <td class="text-end">
+                <form method="post" action="{{ url_for('verteilungswechsel.mapping_loeschen', session_id=session.id, mapping_id=m.id) }}"
+                      onsubmit="return confirm('Zuordnung {{ m.alt }} → {{ m.neu }} löschen?');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">✕</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="mt-4">
+  <form method="post" action="{{ url_for('verteilungswechsel.loeschen', session_id=session.id) }}"
+        onsubmit="return confirm('Diesen Verteilungswechsel inkl. Mapping und allen Erfassungen unwiderruflich löschen?');">
+    <button type="submit" class="btn btn-sm btn-outline-danger">Verteilungswechsel löschen</button>
+  </form>
+</div>
+{% endblock %}

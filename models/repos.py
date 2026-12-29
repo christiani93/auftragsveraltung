@@ -27,10 +27,18 @@ Messprotokoll (gehört zu einer Anlage, optional zu einem Anlagenteil)
     id, anlage_id, anlagenteil_id, datum, monteur,
     messgeraet_id (verweist auf Messgerät-Stammdaten),
     bemerkungen, messungen: Liste von Messpunkten
+
+Verteilungswechsel-Session (optional einem Kunden zugeordnet)
+    id, bezeichnung, kunde_id, notizen,
+    mapping: Liste {id, alt, neu} (alte/neue Sicherungs-/Kreis-Bezeichnung),
+    erfassungen: Liste {id, alt, beschreibung, ik_ende_a, erfasst_am}
+    (die neue Bezeichnung einer Erfassung wird live über das Mapping aufgelöst,
+    nicht dupliziert — so wirken Mapping-Korrekturen rückwirkend auf alle Erfassungen)
 """
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -62,6 +70,7 @@ mietreservationen = JsonStore("mietreservationen.json")
 material = JsonStore("material.json")
 lagerartikel = JsonStore("lagerartikel.json")
 lagerlieferscheine = JsonStore("lagerlieferscheine.json")
+verteilungswechsel = JsonStore("verteilungswechsel.json")
 
 VERMIET_STATUS = ["verfuegbar", "ausgeliehen", "wartung"]
 VERMIET_STATUS_LABEL = {
@@ -425,6 +434,138 @@ def kontrolle_durchfuehren(protokoll_id: str, kontroll_datum: str,
     }
     messprotokolle.update(protokoll_id, update)
     return {"erfolg": True, "markiert": markiert}
+
+
+# ----- Verteilungswechsel ------------------------------------------------------
+#
+# Hilfstool für den Rundgang beim Austausch einer Verteilung: eine Mapping-Liste
+# (alte -> neue Sicherungs-/Kreis-Bezeichnung) wird einmal angelegt, dann beim
+# Gebäuderundgang je Steckdose/Gerät die alte Bezeichnung + Beschreibung + Ik Ende
+# erfasst. Daraus ergeben sich zwei Auswertungen: die Legende (alle Beschreibungen
+# je neuer Bezeichnung, für Schema/Beschriftung) und das Messprotokoll-Ik (kleinster
+# gemessener Ik-Ende-Wert je neuer Bezeichnung — der massgebende Wert).
+
+_VW_MAPPING_TRENNER = re.compile(r"\s*(?:->|=>|;|,|\t)\s*")
+
+
+def vw_mapping_parse_bulk(text: str) -> List[Dict[str, str]]:
+    """Zerlegt eingefügten Text (eine Zuordnung pro Zeile) in Mapping-Paare.
+
+    Unterstützte Trenner zwischen alter und neuer Bezeichnung: ';', ',', Tab,
+    '->' oder '=>'. Zeilen ohne erkennbaren Trenner oder mit leerer Seite werden
+    übersprungen.
+    """
+    paare = []
+    for zeile in (text or "").splitlines():
+        zeile = zeile.strip()
+        if not zeile:
+            continue
+        teile = _VW_MAPPING_TRENNER.split(zeile, maxsplit=1)
+        if len(teile) == 2 and teile[0].strip() and teile[1].strip():
+            paare.append({"id": uuid.uuid4().hex[:8], "alt": teile[0].strip(), "neu": teile[1].strip()})
+    return paare
+
+
+def vw_neu_bezeichnung(session: Dict[str, Any], alt: str) -> Optional[str]:
+    """Löst die neue Bezeichnung zu einer alten über das Mapping der Session auf."""
+    alt_norm = (alt or "").strip().lower()
+    for m in session.get("mapping") or []:
+        if (m.get("alt") or "").strip().lower() == alt_norm:
+            return m.get("neu")
+    return None
+
+
+def vw_mapping_hinzufuegen(session_id: str, alt: str, neu: str) -> Optional[Dict[str, Any]]:
+    session = verteilungswechsel.get(session_id)
+    if not session or not (alt or "").strip() or not (neu or "").strip():
+        return None
+    mapping = list(session.get("mapping") or [])
+    mapping.append({"id": uuid.uuid4().hex[:8], "alt": alt.strip(), "neu": neu.strip()})
+    return verteilungswechsel.update(session_id, {"mapping": mapping})
+
+
+def vw_mapping_import(session_id: str, text: str) -> int:
+    """Importiert mehrere Mapping-Zeilen auf einmal, hängt sie ans bestehende Mapping an."""
+    session = verteilungswechsel.get(session_id)
+    if not session:
+        return 0
+    neue_paare = vw_mapping_parse_bulk(text)
+    if not neue_paare:
+        return 0
+    mapping = list(session.get("mapping") or []) + neue_paare
+    verteilungswechsel.update(session_id, {"mapping": mapping})
+    return len(neue_paare)
+
+
+def vw_mapping_loeschen(session_id: str, mapping_id: str) -> bool:
+    session = verteilungswechsel.get(session_id)
+    if not session:
+        return False
+    mapping = [m for m in (session.get("mapping") or []) if m.get("id") != mapping_id]
+    verteilungswechsel.update(session_id, {"mapping": mapping})
+    return True
+
+
+def vw_erfassung_hinzufuegen(session_id: str, alt: str, beschreibung: str,
+                              ik_ende_a: Optional[float]) -> Optional[Dict[str, Any]]:
+    session = verteilungswechsel.get(session_id)
+    if not session or not (alt or "").strip():
+        return None
+    eintrag = {
+        "id": uuid.uuid4().hex[:8],
+        "alt": alt.strip(),
+        "beschreibung": (beschreibung or "").strip(),
+        "ik_ende_a": ik_ende_a,
+        "erfasst_am": datetime.now().isoformat(timespec="seconds"),
+    }
+    erfassungen = list(session.get("erfassungen") or [])
+    erfassungen.append(eintrag)
+    verteilungswechsel.update(session_id, {"erfassungen": erfassungen})
+    eintrag["neu"] = vw_neu_bezeichnung(session, alt)
+    return eintrag
+
+
+def vw_erfassung_loeschen(session_id: str, erfassung_id: str) -> bool:
+    session = verteilungswechsel.get(session_id)
+    if not session:
+        return False
+    erfassungen = [e for e in (session.get("erfassungen") or []) if e.get("id") != erfassung_id]
+    verteilungswechsel.update(session_id, {"erfassungen": erfassungen})
+    return True
+
+
+def vw_legende(session: Dict[str, Any]) -> List[tuple]:
+    """Erfassungen gruppiert nach neuer Bezeichnung, für Schema/Legende.
+
+    Rückgabe: [(neue_bezeichnung, [erfassung, ...]), ...], sortiert nach neuer
+    Bezeichnung; nicht zuordenbare Erfassungen (kein Mapping-Treffer) landen in
+    einer eigenen Gruppe am Ende.
+    """
+    UNBEKANNT = "– ohne Zuordnung im Mapping –"
+    gruppen: Dict[str, List[Dict[str, Any]]] = {}
+    for e in session.get("erfassungen") or []:
+        neu = vw_neu_bezeichnung(session, e.get("alt")) or UNBEKANNT
+        gruppen.setdefault(neu, []).append(e)
+    for eintraege in gruppen.values():
+        eintraege.sort(key=lambda e: (e.get("beschreibung") or "").lower())
+    return sorted(gruppen.items(), key=lambda kv: (kv[0] == UNBEKANNT, kv[0].lower()))
+
+
+def vw_protokoll(session: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Je neuer Bezeichnung der kleinste gemessene Ik-Ende-Wert (massgebend fürs
+    Messprotokoll) + von welcher Erfassung er stammt."""
+    rows = []
+    for neu, eintraege in vw_legende(session):
+        mit_wert = [e for e in eintraege if e.get("ik_ende_a") not in (None, "")]
+        minimal = min(mit_wert, key=lambda e: e["ik_ende_a"]) if mit_wert else None
+        rows.append({
+            "neu": neu,
+            "ik_ende_min_a": minimal["ik_ende_a"] if minimal else None,
+            "von": minimal.get("beschreibung") if minimal else "",
+            "anzahl_messungen": len(mit_wert),
+            "anzahl_erfassungen": len(eintraege),
+        })
+    return rows
 
 
 # ----- Benachrichtigungen (In-App) -------------------------------------------

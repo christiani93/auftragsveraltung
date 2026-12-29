@@ -31,6 +31,7 @@ from routes.public import bp as public_bp
 from routes.rechner import bp as rechner_bp
 from routes.revisionen import bp as revisionen_bp
 from routes.vermietung import bp as vermietung_bp
+from routes.verteilungswechsel import bp as verteilungswechsel_bp
 from routes.zeit import bp as zeit_bp
 
 
@@ -121,6 +122,7 @@ def create_app() -> Flask:
     app.register_blueprint(benachrichtigungen_bp, url_prefix="/benachrichtigungen")
     app.register_blueprint(vermietung_bp, url_prefix="/vermietung")
     app.register_blueprint(lager_bp, url_prefix="/lager")
+    app.register_blueprint(verteilungswechsel_bp, url_prefix="/verteilungswechsel")
     app.register_blueprint(public_bp, url_prefix="")
 
     from models.repos import fi_erforderlich

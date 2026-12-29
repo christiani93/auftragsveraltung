@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Neuer Verteilungswechsel{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">🔁 Neuer Verteilungswechsel</h1>
+
+<form method="post" class="card card-body" style="max-width: 560px;">
+  <div class="mb-3">
+    <label class="form-label">Bezeichnung</label>
+    <input type="text" name="bezeichnung" class="form-control" placeholder="z.B. UV Keller – Sanierung 2027" required autofocus>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Kunde (optional)</label>
+    <select name="kunde_id" class="form-select">
+      <option value="">— ohne Zuordnung —</option>
+      {% for k in kunden %}
+      <option value="{{ k.id }}">{{ k.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Notizen (optional)</label>
+    <textarea name="notizen" class="form-control" rows="2"></textarea>
+  </div>
+  <div class="d-flex gap-2">
+    <button type="submit" class="btn btn-primary">Anlegen</button>
+    <a href="{{ url_for('verteilungswechsel.liste') }}" class="btn btn-outline-secondary">Abbrechen</a>
+  </div>
+</form>
+{% endblock %}

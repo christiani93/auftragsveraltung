@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Verteilungswechsel{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h3 mb-0">🔁 Verteilungswechsel</h1>
+  <a class="btn btn-primary" href="{{ url_for('verteilungswechsel.neu') }}">+ Neuer Verteilungswechsel</a>
+</div>
+
+{% if not sessions %}
+<p class="text-muted">Noch kein Verteilungswechsel angelegt.</p>
+{% else %}
+<div class="list-group">
+  {% for s in sessions %}
+  <a href="{{ url_for('verteilungswechsel.detail', session_id=s.id) }}"
+     class="list-group-item list-group-item-action d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>
+      <strong>{{ s.bezeichnung }}</strong>
+      {% if s._kunde %}<span class="text-muted"> — {{ s._kunde.name }}</span>{% endif %}
+    </span>
+    <span class="text-muted small">
+      {{ (s.mapping or [])|length }} Zuordnungen · {{ (s.erfassungen or [])|length }} Erfassungen
+    </span>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

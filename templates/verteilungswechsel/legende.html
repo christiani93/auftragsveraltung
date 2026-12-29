@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Legende – {{ session.bezeichnung }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0">📋 Legende – {{ session.bezeichnung }}</h1>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('pdf.vw_legende_pdf', session_id=session.id) }}" class="btn btn-outline-primary btn-sm">🖨️ Als PDF</a>
+    <a href="{{ url_for('verteilungswechsel.detail', session_id=session.id) }}" class="btn btn-outline-secondary btn-sm">← Zurück</a>
+  </div>
+</div>
+
+{% if not gruppen %}
+<p class="text-muted">Noch keine Erfassungen vorhanden.</p>
+{% else %}
+<table class="table table-bordered table-sm">
+  <thead class="table-light">
+    <tr><th>Neue Bezeichnung</th><th>Alte Bezeichnung</th><th>Beschreibung</th></tr>
+  </thead>
+  <tbody>
+    {% for neu, eintraege in gruppen %}
+      {% for e in eintraege %}
+      <tr>
+        {% if loop.first %}<td rowspan="{{ eintraege|length }}" class="fw-semibold align-middle">{{ neu }}</td>{% endif %}
+        <td>{{ e.alt }}</td>
+        <td>{{ e.beschreibung }}</td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

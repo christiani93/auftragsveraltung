@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Rundgang – {{ session.bezeichnung }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0">🚶 {{ session.bezeichnung }}</h1>
+  <a href="{{ url_for('verteilungswechsel.detail', session_id=session.id) }}" class="btn btn-outline-secondary btn-sm">← Zurück</a>
+</div>
+
+<div class="card card-body mb-3">
+  <form id="erfassen-form" autocomplete="off">
+    <div class="mb-3">
+      <label class="form-label">Alte Bezeichnung</label>
+      <input type="text" id="f-alt" class="form-control form-control-lg" placeholder="z.B. F3" autofocus required>
+      <div id="neu-anzeige" class="mt-2 fs-5"></div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Beschreibung</label>
+      <input type="text" id="f-beschreibung" class="form-control form-control-lg" placeholder="z.B. Steckdose Küche Arbeitsfläche">
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Ik Ende [A]</label>
+      <input type="text" id="f-ik" class="form-control form-control-lg" inputmode="decimal" placeholder="z.B. 350">
+    </div>
+    <button type="submit" class="btn btn-primary btn-lg w-100">✓ Erfassen</button>
+  </form>
+</div>
+
+<h2 class="h6 text-muted">Zuletzt erfasst ({{ erfassungen|length }})</h2>
+<div id="liste">
+  {% for e in erfassungen %}
+  <div class="card card-body mb-2 py-2" data-id="{{ e.id }}">
+    <div class="d-flex justify-content-between align-items-start">
+      <div>
+        <strong>{{ e.alt }}</strong>
+        {% if e.neu %}<span class="text-muted">→ {{ e.neu }}</span>
+        {% else %}<span class="text-warning small">⚠ keine Zuordnung</span>{% endif %}
+        <div>{{ e.beschreibung }}</div>
+        {% if e.ik_ende_a is not none %}<div class="small text-muted">Ik Ende: {{ e.ik_ende_a }} A</div>{% endif %}
+      </div>
+      <button type="button" class="btn btn-sm btn-outline-danger btn-loeschen">✕</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<script>
+(function () {
+  const mapping = {{ (session.mapping or [])|tojson }};
+  const altInput = document.getElementById("f-alt");
+  const beschreibungInput = document.getElementById("f-beschreibung");
+  const ikInput = document.getElementById("f-ik");
+  const neuAnzeige = document.getElementById("neu-anzeige");
+  const liste = document.getElementById("liste");
+  const erfassenUrl = "{{ url_for('verteilungswechsel.erfassen', session_id=session.id) }}";
+  const loeschenUrlTpl = "{{ url_for('verteilungswechsel.erfassung_loeschen', session_id=session.id, erfassung_id='__ID__') }}";
+
+  function findeNeu(alt) {
+    const norm = (alt || "").trim().toLowerCase();
+    if (!norm) return null;
+    const treffer = mapping.find(m => (m.alt || "").trim().toLowerCase() === norm);
+    return treffer ? treffer.neu : null;
+  }
+
+  function zeigeNeu() {
+    const neu = findeNeu(altInput.value);
+    if (!altInput.value.trim()) {
+      neuAnzeige.innerHTML = "";
+    } else if (neu) {
+      neuAnzeige.innerHTML = '<span class="text-success">→ ' + neu + '</span>';
+    } else {
+      neuAnzeige.innerHTML = '<span class="text-warning">⚠ keine Zuordnung gefunden</span>';
+    }
+  }
+  altInput.addEventListener("input", zeigeNeu);
+
+  function eintragElement(e) {
+    const div = document.createElement("div");
+    div.className = "card card-body mb-2 py-2";
+    div.dataset.id = e.id;
+    const ikZeile = (e.ik_ende_a !== null && e.ik_ende_a !== undefined)
+      ? '<div class="small text-muted">Ik Ende: ' + e.ik_ende_a + ' A</div>' : "";
+    const neuSpan = e.neu
+      ? '<span class="text-muted">→ ' + e.neu + '</span>'
+      : '<span class="text-warning small">⚠ keine Zuordnung</span>';
+    div.innerHTML =
+      '<div class="d-flex justify-content-between align-items-start">' +
+      '<div><strong>' + e.alt + '</strong> ' + neuSpan +
+      '<div>' + (e.beschreibung || "") + '</div>' + ikZeile + '</div>' +
+      '<button type="button" class="btn btn-sm btn-outline-danger btn-loeschen">✕</button></div>';
+    return div;
+  }
+
+  liste.addEventListener("click", async (ev) => {
+    if (!ev.target.classList.contains("btn-loeschen")) return;
+    const card = ev.target.closest("[data-id]");
+    const id = card.dataset.id;
+    await fetch(loeschenUrlTpl.replace("__ID__", id), { method: "POST", headers: { "X-Requested-With": "fetch" } });
+    card.remove();
+  });
+
+  document.getElementById("erfassen-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const alt = altInput.value.trim();
+    if (!alt) return;
+    const resp = await fetch(erfassenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        alt: alt,
+        beschreibung: beschreibungInput.value.trim(),
+        ik_ende_a: ikInput.value.trim(),
+      }),
+    });
+    const data = await resp.json();
+    if (!data.erfolg) { alert(data.fehler || "Erfassen fehlgeschlagen."); return; }
+    liste.insertBefore(eintragElement(data.eintrag), liste.firstChild);
+    altInput.value = "";
+    beschreibungInput.value = "";
+    ikInput.value = "";
+    neuAnzeige.innerHTML = "";
+    altInput.focus();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Ik-Werte – {{ session.bezeichnung }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h1 class="h4 mb-0">⚡ Ik-Werte fürs Messprotokoll – {{ session.bezeichnung }}</h1>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('pdf.vw_protokoll_pdf', session_id=session.id) }}" class="btn btn-outline-primary btn-sm">🖨️ Als PDF</a>
+    <a href="{{ url_for('verteilungswechsel.detail', session_id=session.id) }}" class="btn btn-outline-secondary btn-sm">← Zurück</a>
+  </div>
+</div>
+<p class="text-muted">Je neuer Bezeichnung der kleinste gemessene Ik-Ende-Wert — das ist der massgebende (ungünstigste) Wert für den entsprechenden Eintrag im Messprotokoll.</p>
+
+{% if not rows %}
+<p class="text-muted">Noch keine Erfassungen vorhanden.</p>
+{% else %}
+<table class="table table-bordered table-sm">
+  <thead class="table-light">
+    <tr><th>Neue Bezeichnung</th><th>Ik Ende [A] (min.)</th><th>Massgebend von</th><th>Messungen</th></tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="fw-semibold">{{ r.neu }}</td>
+      <td>{{ r.ik_ende_min_a if r.ik_ende_min_a is not none else "–" }}</td>
+      <td>{{ r.von }}</td>
+      <td>{{ r.anzahl_messungen }} von {{ r.anzahl_erfassungen }} Erfassungen</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

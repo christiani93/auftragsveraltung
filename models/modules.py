@@ -13,12 +13,13 @@ MODULE = {
     "pruefung":   {"label": "Kontrolle (Messprotokolle & Messgeräte)", "blueprints": ("protocols", "messgeraete", "rechner")},
     "vermietung": {"label": "Verleih",          "blueprints": ("vermietung",)},
     "lager":      {"label": "Lagermaterial",    "blueprints": ("lager",)},
+    "verteilungswechsel": {"label": "Verteilungswechsel", "blueprints": ("verteilungswechsel",)},
 }
 
 # Diese Module sind default aktiv (bestehende User ohne explizite Konfiguration
 # behalten so alle heutigen Funktionen). 'vermietung' ist bewusst NICHT dabei —
 # es muss vom Admin freigeschaltet werden.
-STANDARD_MODULE_KEYS = ("auftraege", "zeit", "kunden", "pruefung")
+STANDARD_MODULE_KEYS = ("auftraege", "zeit", "kunden", "pruefung", "verteilungswechsel")
 
 # Blueprint-Name -> Modul-Key
 BLUEPRINT_MODULE = {bp: key for key, m in MODULE.items() for bp in m["blueprints"]}

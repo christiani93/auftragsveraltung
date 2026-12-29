@@ -1,0 +1,33 @@
+{% extends "pdf/_pdf_base.html" %}
+{% block title %}Ik-Werte – {{ session.bezeichnung }}{% endblock %}
+{% block footer_left %}Ik-Werte – {{ session.bezeichnung }}{% endblock %}
+{% block heading %}Ik-Werte fürs Messprotokoll{% endblock %}
+{% block subheading %}{{ session.bezeichnung }}{% if kunde %} · {{ kunde.name }}{% endif %} — kleinster gemessener Wert je neuer Bezeichnung{% endblock %}
+
+{% block content %}
+{% if not rows %}
+<p><em>Noch keine Erfassungen vorhanden.</em></p>
+{% else %}
+<table>
+  <colgroup>
+    <col style="width: 90pt;">
+    <col style="width: 80pt;">
+    <col>
+    <col style="width: 90pt;">
+  </colgroup>
+  <thead>
+    <tr><th>Neue Bezeichnung</th><th>Ik Ende [A]</th><th>Massgebend von</th><th>Messungen</th></tr>
+  </thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><strong>{{ r.neu }}</strong></td>
+      <td>{{ r.ik_ende_min_a if r.ik_ende_min_a is not none else "–" }}</td>
+      <td>{{ r.von }}</td>
+      <td class="small">{{ r.anzahl_messungen }} von {{ r.anzahl_erfassungen }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
